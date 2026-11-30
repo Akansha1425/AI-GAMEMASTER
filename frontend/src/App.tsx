@@ -12,7 +12,7 @@ export default function App() {
   const [showDebug, setShowDebug] = useState(false);
   const title = game.world?.title ?? "THE LOST BEACON";
   const tagline = game.world?.tagline ?? "Find the light. Restore the beacon.";
-  const mode = game.world?.mode ?? game.debug?.mode ?? "mock";
+  const mode = game.world?.mode ?? (game.debug?.mode === "llm" ? "llm" : "mock");
 
   return (
     <div className="min-h-screen">
@@ -29,7 +29,7 @@ export default function App() {
         />
 
         {game.error && (
-          <div className="flex items-start gap-3 rounded-xl border border-ember/40 bg-ember/[0.08] px-4 py-3 text-sm text-ember">
+          <div role="alert" aria-live="assertive" className="flex items-start gap-3 rounded-xl border border-ember/40 bg-ember/[0.08] px-4 py-3 text-sm text-ember">
             <AlertTriangle size={16} className="mt-0.5 shrink-0" />
             <span>{game.error}</span>
           </div>
@@ -45,6 +45,7 @@ export default function App() {
               canAct={game.canAct}
               status={game.status}
               sessionId={game.sessionId}
+              chronologyKey={game.chronologyKey}
             />
             <DebugPanel debug={game.debug} open={showDebug} />
           </div>

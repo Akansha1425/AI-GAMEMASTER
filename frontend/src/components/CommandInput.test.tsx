@@ -6,10 +6,16 @@ import { CommandInput } from "./CommandInput";
 
 const SESSION_ID = "session-1";
 
-function setup(canAct = true, sessionId = SESSION_ID) {
+function setup(canAct = true, sessionId = SESSION_ID, chronologyKey = 0) {
   const onSend = vi.fn();
   const view = render(
-    <CommandInput onSend={onSend} canAct={canAct} status="playing" sessionId={sessionId} />,
+    <CommandInput
+      onSend={onSend}
+      canAct={canAct}
+      status="playing"
+      sessionId={sessionId}
+      chronologyKey={chronologyKey}
+    />,
   );
   const input = screen.getByRole("textbox", { name: "Your action" }) as HTMLInputElement;
   return { input, onSend, rerender: view.rerender, user: userEvent.setup() };
@@ -83,10 +89,26 @@ describe("CommandInput history", () => {
     const { input, onSend, rerender, user } = setup();
 
     await user.type(input, "look{Enter}");
-    rerender(<CommandInput onSend={onSend} canAct={false} status="playing" sessionId={SESSION_ID} />);
+    rerender(
+      <CommandInput
+        onSend={onSend}
+        canAct={false}
+        status="playing"
+        sessionId={SESSION_ID}
+        chronologyKey={0}
+      />,
+    );
     expect(document.activeElement).toBe(input);
 
-    rerender(<CommandInput onSend={onSend} canAct status="playing" sessionId={SESSION_ID} />);
+    rerender(
+      <CommandInput
+        onSend={onSend}
+        canAct
+        status="playing"
+        sessionId={SESSION_ID}
+        chronologyKey={0}
+      />,
+    );
     await user.keyboard("{ArrowUp}");
 
     expect(input).toHaveValue("look");
@@ -115,7 +137,35 @@ describe("CommandInput history", () => {
     expect(input).toHaveValue("look");
 
     rerender(
-      <CommandInput onSend={onSend} canAct status="playing" sessionId="session-2" />,
+      <CommandInput
+        onSend={onSend}
+        canAct
+        status="playing"
+        sessionId="session-2"
+        chronologyKey={0}
+      />,
+    );
+    await user.keyboard("{ArrowUp}");
+
+    expect(input).toHaveValue("");
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears history when a save is loaded into the same session", async () => {
+    const { input, onSend, rerender, user } = setup();
+
+    await user.type(input, "look{Enter}");
+    await user.keyboard("{ArrowUp}");
+    expect(input).toHaveValue("look");
+
+    rerender(
+      <CommandInput
+        onSend={onSend}
+        canAct
+        status="playing"
+        sessionId={SESSION_ID}
+        chronologyKey={1}
+      />,
     );
     await user.keyboard("{ArrowUp}");
 

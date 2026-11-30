@@ -2,14 +2,39 @@ import type { SessionLookupResponse, StateView, TurnResponse, WorldMetadata } fr
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
+function formatDetail(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(formatDetail).join("; ");
+  if (value && typeof value === "object") {
+    const detail = value as { loc?: unknown; msg?: unknown; detail?: unknown };
+    if (detail.msg !== undefined) {
+      const location = Array.isArray(detail.loc) ? `${detail.loc.join(".")}: ` : "";
+      return `${location}${formatDetail(detail.msg)}`;
+    }
+    if (detail.detail !== undefined) return formatDetail(detail.detail);
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {
-      const body = (await response.json()) as { detail?: string | unknown[] };
-      if (typeof body.detail === "string") detail = body.detail;
-      else if (Array.isArray(body.detail)) detail = body.detail.join(", ");
+      const body = (await response.json()) as {
+        detail?: unknown;
+        fields?: Array<{ location?: unknown; message?: unknown }>;
+      };
+      if (Array.isArray(body.fields)) {
+        const fields = body.fields.map((field) => {
+          const location = Array.isArray(field.location) ? `${field.location.join(".")}: ` : "";
+          return `${location}${formatDetail(field.message ?? "Invalid value")}`;
+        });
+        detail = `Invalid request: ${fields.join("; ")}`;
+      } else if (body.detail !== undefined) {
+        detail = formatDetail(body.detail);
+      }
     } catch {
       /* The error body is optional; keep the status-based message. */
     }

@@ -29,16 +29,27 @@ export interface ActionResult extends ProposedAction {
   reason: string | null;
 }
 
+export interface EngineResult {
+  kind: string;
+  message: string;
+  details?: Record<string, string>;
+}
+
 export interface DebugPayload {
-  mode: "mock" | "llm";
-  model: string;
-  turn: number;
-  raw_parser_response: string | null;
-  parsed_actions: ProposedAction[];
+  mode?: string;
+  model?: string;
+  turn?: number;
+  input?: string;
+  raw_parser_response?: string | null;
+  parsed_actions?: ProposedAction[];
   action_results?: ActionResult[];
-  parser_latency_s: number;
-  engine_latency_s: number;
-  parser_error: string | null;
+  engine_results?: EngineResult[];
+  parser_latency_s?: number;
+  engine_latency_s?: number;
+  model_latency_s?: number;
+  parser_error?: string | null;
+  needs_clarification?: boolean;
+  narration?: string;
   ended?: boolean;
 }
 
@@ -59,11 +70,13 @@ export interface WorldMetadata {
   title: string;
   tagline: string;
   mode: "mock" | "llm";
+  max_health?: number;
+  inventory_capacity?: number;
   rooms: Record<string, { name: string; description: string }>;
   items: Record<string, string>;
 }
 
-export type LogKind = "player" | "narrator" | "system" | "error";
+export type LogKind = "player" | "narrator" | "system" | "error" | "clarification" | "rejection";
 
 export interface LogEntry {
   id: number;

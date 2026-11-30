@@ -28,6 +28,16 @@ const kindStyles: Record<LogKind, { wrapper: string; label: string; icon: typeof
     label: "text-ember",
     icon: AlertTriangle,
   },
+  clarification: {
+    wrapper: "border-gold-500/30 bg-gold-500/[0.05]",
+    label: "text-gold-300",
+    icon: Info,
+  },
+  rejection: {
+    wrapper: "border-ember/30 bg-ember/[0.05]",
+    label: "text-ember",
+    icon: AlertTriangle,
+  },
 };
 
 export function NarrativeLog({ log, busy }: NarrativeLogProps) {

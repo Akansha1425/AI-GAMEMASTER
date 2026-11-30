@@ -7,11 +7,12 @@ interface CommandInputProps {
   canAct: boolean;
   status: GameStatus;
   sessionId: string;
+  chronologyKey: number;
 }
 
 const SUGGESTIONS = ["look", "inventory", "go up", "take the oil lamp", "talk to elin"];
 
-export function CommandInput({ onSend, canAct, status, sessionId }: CommandInputProps) {
+export function CommandInput({ onSend, canAct, status, sessionId, chronologyKey }: CommandInputProps) {
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number | null>(null);
@@ -22,7 +23,7 @@ export function CommandInput({ onSend, canAct, status, sessionId }: CommandInput
     setHistory([]);
     setHistoryIndex(null);
     draftRef.current = "";
-  }, [sessionId]);
+  }, [sessionId, chronologyKey]);
 
   function submitValue(rawValue: string) {
     const value = rawValue.trim();

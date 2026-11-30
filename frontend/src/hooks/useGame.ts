@@ -28,7 +28,10 @@ function errorMessage(error: unknown): string {
 }
 
 export function useGame() {
-  const sessionRef = useRef<string>(storedSessionId() ?? makeSessionId());
+  const sessionRef = useRef<string>("");
+  if (!sessionRef.current) {
+    sessionRef.current = storedSessionId() ?? makeSessionId();
+  }
   const initializedRef = useRef(false);
   const logIdRef = useRef(0);
 
@@ -37,6 +40,7 @@ export function useGame() {
   const [state, setState] = useState<StateView | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [debug, setDebug] = useState<DebugPayload | null>(null);
+  const [chronologyKey, setChronologyKey] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +74,7 @@ export function useGame() {
   const initialize = useCallback(async () => {
     setBusy(true);
     setError(null);
+    rememberSessionId(sessionRef.current);
     try {
       const metadata = await api.world();
       setWorld(metadata);
@@ -115,13 +120,22 @@ export function useGame() {
 
       try {
         const response = await api.turn(sessionRef.current, input);
+        // The backend response is authoritative, including after rejections.
         setState(response.state);
         setDebug(response.debug);
-        append(
-          "narrator",
-          response.narration,
-          response.needs_clarification ? "Clarification" : "Game master",
-        );
+        if (response.needs_clarification) {
+          append("clarification", response.narration, "Clarification needed");
+        } else {
+          append("narrator", response.narration, "Game master");
+          const rejected = response.actions.filter((action) => !action.valid);
+          if (rejected.length > 0) {
+            append(
+              "rejection",
+              rejected.map((action) => action.reason ?? `${action.type} was rejected`).join("\n"),
+              "Action rejected",
+            );
+          }
+        }
         await api.save(sessionRef.current, "auto").catch(() => undefined);
       } catch (cause) {
         const message = errorMessage(cause);
@@ -146,16 +160,19 @@ export function useGame() {
     setBusy(true);
     setError(null);
     const nextId = makeSessionId();
-    sessionRef.current = nextId;
-    setSessionId(nextId);
-    rememberSessionId(nextId);
-    setLog([]);
-    setDebug(null);
 
     try {
       const metadata = world ?? (await api.world());
-      setWorld(metadata);
       const created = await api.newGame(nextId);
+      // Commit the session only after creation succeeds; a failed New Game must
+      // leave the player's current session, chronology and history intact.
+      sessionRef.current = nextId;
+      setSessionId(nextId);
+      rememberSessionId(nextId);
+      setLog([]);
+      setDebug(null);
+      setChronologyKey((key) => key + 1);
+      setWorld(metadata);
       setState(created.state);
       await api.save(nextId, "auto").catch(() => undefined);
       append("system", "A new story begins.", "Session");
@@ -187,6 +204,8 @@ export function useGame() {
       const loaded = await api.load(sessionRef.current, "manual");
       setState(loaded.state);
       setDebug(null);
+      setLog([]);
+      setChronologyKey((key) => key + 1);
       await api.save(sessionRef.current, "auto").catch(() => undefined);
       append("system", "Manual save restored.", "Loaded");
       describeLocation(loaded.state, world);
@@ -205,6 +224,7 @@ export function useGame() {
     state,
     log,
     debug,
+    chronologyKey,
     busy,
     error,
     status: (state?.status ?? "playing") as GameStatus,
