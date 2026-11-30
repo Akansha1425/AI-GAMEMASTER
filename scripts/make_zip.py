@@ -23,6 +23,10 @@ EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".db", ".sqlite", ".log", ".tsbuildinfo", "
 
 def should_exclude(path: Path) -> bool:
     relative = path.relative_to(ROOT)
+    # Keep .git history, but omit worktree metadata and reflogs that contain
+    # machine-local absolute paths and host-specific process identifiers.
+    if relative.parts[:2] in {(".git", "worktrees"), (".git", "logs")}:
+        return True
     if any(part in EXCLUDED_DIRS for part in relative.parts[:-1]):
         return True
     if path.name in EXCLUDED_NAMES:

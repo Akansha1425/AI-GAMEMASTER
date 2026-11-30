@@ -1,9 +1,11 @@
-.PHONY: install install-frontend build run test test-frontend eval package clean
+.PHONY: install install-backend install-frontend build run run-mock test test-frontend eval package clean
 
 PYTHON ?= python
 NPM ?= npm
 
-install:
+install: install-backend install-frontend
+
+install-backend:
 	$(PYTHON) -m pip install -r requirements.txt
 
 install-frontend:
@@ -12,22 +14,22 @@ install-frontend:
 build: install-frontend
 	cd frontend && $(NPM) run build
 
-run: build
+run: install-backend build
 	$(PYTHON) -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
-run-mock: build
+run-mock: install-backend build
 	MOCK_LLM=1 $(PYTHON) -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
-test:
+test: install-backend
 	$(PYTHON) -m pytest backend/tests -q
 
-test-frontend:
+test-frontend: install-frontend
 	cd frontend && $(NPM) test
 
-eval:
+eval: install-backend
 	$(PYTHON) eval/run_eval.py
 
-package: build test test-frontend eval
+package: install build test test-frontend eval
 	$(PYTHON) scripts/make_zip.py
 
 clean:
