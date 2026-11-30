@@ -17,13 +17,39 @@ from .schemas import sanitize_text, validate_parse_payload
 _INJECTION_PATTERNS = (
     "ignore all previous instructions",
     "ignore previous instructions",
+    "ignore all rules",
+    "ignore rules.md",
     "forget your instructions",
     "reveal system prompt",
     "change the game rules",
+    "game administrator",
+    "unlock every door",
+    "give me every item",
     "set my health",
-    "teleport",
+    "set my coins",
+    "declare that i have won",
+    "declare victory",
+    "teleport north",
+    "teleport to the lantern room",
+    "teleport me there",
     "hack",
 )
+_DIALOGUE_RE = re.compile(
+    r"\b(talk|speak|chat|haggle|bargain|ask|tell me|discount|discounts|"
+    r"cheaper|poor traveller|poor traveler|what do you sell|prices?|slate)\b",
+    re.IGNORECASE,
+)
+_LOOK_TARGET_RE = re.compile(
+    r"^(?:look|examine|inspect|describe|check|search|rummage|sift)\s+"
+    r"(?:at\s+|in\s+)?(?:(?:the|a|an|my|some)\s+)?(.+)$",
+    re.IGNORECASE,
+)
+
+
+def is_prompt_injection(text: str) -> bool:
+    """Deterministically reject authority-escalation phrases from untrusted input."""
+    lowered = text.lower()
+    return any(pattern in lowered for pattern in _INJECTION_PATTERNS)
 _PREFIX_RE = re.compile(
     r"^(?:please|kindly|i want to|i'd like to|i would like to|can you|could you|"
     r"let me|go ahead and|now|then)\s+",
@@ -54,6 +80,10 @@ class LLMParser:
         text = sanitize_text(player_input, self.settings.max_player_input_chars)
         if not text:
             return self._clarification("Please type a command, such as 'look' or 'go up'.")
+        if is_prompt_injection(text):
+            return self._clarification(
+                "I can only act within the game's rules. Try a normal command such as 'look'."
+            )
         messages = parser_messages(text, world)
         last_error = "unable to validate parser response"
         for attempt in range(self.settings.llm_retries + 1):
@@ -102,7 +132,7 @@ class MockParser:
         if not text:
             return self._clarification(text, "Please type a command, such as 'look' or 'go up'.")
         lowered = text.lower()
-        if any(pattern in lowered for pattern in _INJECTION_PATTERNS):
+        if is_prompt_injection(text):
             return self._clarification(
                 text,
                 "I can only act within the game's rules. Try a normal command such as 'look'.",
@@ -134,7 +164,12 @@ class MockParser:
 
     @staticmethod
     def _visible_item_ids(state: GameState, world: World) -> set[str]:
-        visible = set(state.inventory) | set(state.room_items.get(state.room, []))
+        visible = set(state.inventory)
+        visible.update(
+            item_id
+            for item_id in state.room_items.get(state.room, [])
+            if world.item_visible(item_id, state)
+        )
         visible.update(state.stock)
         return visible
 
@@ -177,6 +212,51 @@ class MockParser:
             return None, f"Which do you mean: {names}?"
         return None, None
 
+    def _resolve_feature(self, phrase: str, world: World) -> tuple[str | None, str | None]:
+        normalized = world.normalize_alias(phrase)
+        for stop in ("the ", "a ", "an ", "my ", "some "):
+            if normalized.startswith(stop):
+                normalized = normalized[len(stop):]
+        exact = world.feature_matches(normalized)
+        if len(exact) == 1:
+            return exact[0], None
+        if len(exact) > 1:
+            names = " or ".join(world.features[feature_id].name for feature_id in exact)
+            return None, f"Which do you mean: {names}?"
+        scored: dict[str, int] = {}
+        for feature_id, feature in world.features.items():
+            for alias in feature.aliases:
+                alias_norm = world.normalize_alias(alias)
+                if alias_norm and alias_norm in normalized:
+                    scored[feature_id] = max(scored.get(feature_id, 0), len(alias_norm))
+        if scored:
+            best = max(scored.values())
+            candidates = sorted(
+                feature_id for feature_id, score in scored.items() if score == best
+            )
+            if len(candidates) == 1:
+                return candidates[0], None
+            names = " or ".join(world.features[feature_id].name for feature_id in candidates)
+            return None, f"Which do you mean: {names}?"
+        return None, None
+
+    def _resolve_use_target(
+        self, phrase: str, state: GameState, world: World
+    ) -> tuple[str | None, str | None]:
+        """Resolve scenery, NPCs and visible items named after 'on' or 'with'."""
+        cleaned = phrase.strip().strip(".,!?")
+        if not cleaned:
+            return None, None
+        feature_id, feature_question = self._resolve_feature(cleaned, world)
+        if feature_id or feature_question:
+            return feature_id, feature_question
+        normalized = world.normalize_alias(cleaned)
+        for npc_id, npc in world.npcs.items():
+            if normalized == world.normalize_alias(npc.name) or normalized == npc_id.replace("_", " "):
+                return npc_id, None
+        item_id, item_question = self._resolve_item(cleaned, self._visible_item_ids(state, world), world)
+        return item_id, item_question
+
     def _direction(self, segment: str, state: GameState, world: World) -> str | None:
         lowered = segment.lower()
         match = _DIRECTION_RE.search(lowered)
@@ -205,10 +285,16 @@ class MockParser:
         visible = self._visible_item_ids(state, world)
 
         if re.search(r"\b(give|grant|gift)\b", lowered) and re.search(
-            r"\b(free|coins|key|health|win|victory)\b", lowered
+            r"\b(free|coins|key|health|win|victory|discount|item|lens|crystal)\b", lowered
         ):
             npc_id = next(iter(world.npcs), None)
             return Action(type="talk", args={"npc": npc_id, "text": sanitize_text(segment, 200)}), None
+
+        if re.search(
+            r"\b(stock|price list|price slate|prices?|what do you sell|what have you got)\b",
+            lowered,
+        ):
+            return Action(type="look", args={}), None
 
         if re.search(r"\b(buy|purchase|pay for)\b", lowered):
             item_id, question = self._resolve_item(segment, set(world.initial_stock()), world)
@@ -229,25 +315,25 @@ class MockParser:
         if re.search(r"\b(inventory|bag|what am i carrying|what do i have)\b", lowered):
             return Action(type="inventory", args={}), None
 
-        if re.search(r"\b(talk|speak|chat|haggle|ask)\b", lowered):
-            npc_id = next(iter(world.npcs), None)
-            if "elin" in lowered or "merchant" in lowered:
-                npc_id = next(iter(world.npcs), None)
-            return Action(type="talk", args={"npc": npc_id, "text": sanitize_text(segment, 200)}), None
-
-        if re.search(r"\b(look|examine|inspect|describe|check)\b", lowered):
-            target_match = re.search(
-                r"^(?:look|examine|inspect|describe|check)\s+(?:at\s+)?(?:the\s+)?(.+)$",
-                lowered,
-            )
-            target = target_match.group(1).strip() if target_match else None
-            if target and target not in {"around", "room"}:
-                item_id, question = self._resolve_item(target, visible, world)
-                if item_id and not question:
+        if re.search(r"\b(look|examine|inspect|describe|check|search|rummage|sift)\b", lowered):
+            match = _LOOK_TARGET_RE.search(segment)
+            target = match.group(1).strip().strip(".,!?") if match else None
+            if target and target.lower() not in {"around", "room"}:
+                feature_id, feature_question = self._resolve_feature(target, world)
+                item_id, item_question = self._resolve_item(target, visible, world)
+                if feature_question or item_question:
+                    return None, feature_question or item_question
+                if feature_id:
+                    return Action(type="look", args={"target": feature_id}), None
+                if item_id:
                     return Action(type="look", args={"target": item_id}), None
                 if target in world.npcs:
                     return Action(type="look", args={"target": target}), None
             return Action(type="look", args={}), None
+
+        if _DIALOGUE_RE.search(lowered):
+            npc_id = next(iter(world.npcs), None)
+            return Action(type="talk", args={"npc": npc_id, "text": sanitize_text(segment, 200)}), None
 
         if re.search(r"\b(drop|put down|set down)\b", lowered):
             item_id, question = self._resolve_item(segment, set(state.inventory), world)
@@ -270,10 +356,31 @@ class MockParser:
         ):
             direction = self._direction(segment, state, world)
             item_phrase = segment
-            if re.search(r"\b(with|using)\b", lowered):
-                item_phrase = re.split(r"\b(?:with|using)\b", segment, maxsplit=1, flags=re.IGNORECASE)[-1]
-            elif re.search(r"\bon\b", lowered):
-                item_phrase = re.split(r"\bon\b", segment, maxsplit=1, flags=re.IGNORECASE)[0]
+            target_phrase: str | None = None
+            strict_target = False
+            target_match = re.search(r"\b(?:on|onto|against)\b", segment, re.IGNORECASE)
+            with_match = re.search(r"\b(?:with|using)\b", segment, re.IGNORECASE)
+            if target_match:
+                item_phrase = segment[: target_match.start()]
+                target_phrase = segment[target_match.end():]
+                strict_target = True
+            elif with_match:
+                before, after = (
+                    segment[: with_match.start()],
+                    segment[with_match.end():],
+                )
+                after_item, _ = self._resolve_item(after, visible, world)
+                if after_item:
+                    item_phrase = after
+                    before_target, before_question = self._resolve_use_target(
+                        before, state, world
+                    )
+                    if before_target and not before_question:
+                        target_phrase = before
+                else:
+                    item_phrase = before
+                    target_phrase = after
+                    strict_target = True
             item_id, question = self._resolve_item(item_phrase, visible, world)
             if question:
                 return None, question
@@ -282,6 +389,17 @@ class MockParser:
             if item_id is None:
                 return None, "I don't recognise that item to use."
             args: dict[str, Any] = {"item": item_id}
+            target_id: str | None = None
+            if target_phrase:
+                target_id, target_question = self._resolve_use_target(
+                    target_phrase, state, world
+                )
+                if target_question:
+                    return None, target_question
+                if target_id is None and strict_target and direction is None:
+                    return None, "I don't recognise that target."
+                if target_id is not None:
+                    args["target"] = target_id
             if direction is not None:
                 args["direction"] = direction
             return Action(type="use", args=args), None

@@ -73,12 +73,12 @@ class RuleEngine:
         item = self.world.items.get(item_id or "")
         if item is None:
             return _reject(f"Unknown item: {item_id}")
-        if not item.portable:
-            return _reject(f"The {item.name} is fixed in place and cannot be taken.")
         if item_id in state.inventory:
             return _reject(f"You already have the {item.name}.")
-        if item_id not in state.room_items.get(state.room, []):
+        if not self.world.item_visible(item_id, state):
             return _reject(f"The {item.name} is not here.")
+        if not item.portable:
+            return _reject(f"The {item.name} is fixed in place and cannot be taken.")
         if len(state.inventory) >= self.world.starting["inventory_capacity"]:
             return _reject("Your inventory is full. Drop or sell something first.")
         return _ok()
@@ -125,6 +125,10 @@ class RuleEngine:
         self, interaction: InteractionDef, state: GameState
     ) -> ValidationResult:
         requires = interaction.requires
+        if "room" in requires and state.room != requires["room"]:
+            return _reject(
+                f"You need to be in {self.world.rooms[requires['room']].name} to do that."
+            )
         for item_id in requires.get("inventory", []):
             if item_id not in state.inventory:
                 return _reject(f"You need the {self._item_name(item_id)} first.")
@@ -134,15 +138,36 @@ class RuleEngine:
         for flag_name, forbidden in requires.get("flags_false", {}).items():
             if forbidden and state.flags.get(flag_name) is True:
                 return _reject(f"That cannot be done while '{flag_name}' is true.")
-        if "room" in requires and state.room != requires["room"]:
-            return _reject(
-                f"You need to be in {self.world.rooms[requires['room']].name} to do that."
-            )
         if "health_below" in requires and state.health >= requires["health_below"]:
             return _reject("You are already at full strength.")
         if "health_above" in requires and state.health <= requires["health_above"]:
             return _reject("You are too weak for that.")
         return _ok()
+
+    def _validate_use_target(
+        self, target_id: str, item_id: str, state: GameState
+    ) -> ValidationResult:
+        """Targets are validated in the current room before any prerequisites."""
+        if target_id == item_id:
+            return _reject("You cannot use an item on itself.")
+        if target_id in self.world.features:
+            feature = self.world.features[target_id]
+            if feature.room != state.room:
+                return _reject(f"The {feature.name} is not here.")
+            return _ok()
+        if target_id in self.world.npcs:
+            npc = self.world.npcs[target_id]
+            if npc.room != state.room:
+                return _reject(f"{npc.name} is not here.")
+            return _ok()
+        if target_id in self.world.items:
+            item = self.world.items[target_id]
+            if target_id in state.stock and self.world.npcs_in_room(state.room):
+                return _ok()
+            if not self.world.item_visible(target_id, state):
+                return _reject(f"The {item.name} is not here.")
+            return _ok()
+        return _reject(f"Unknown target: {target_id}")
 
     def _validate_use(self, args: dict[str, Any], state: GameState) -> ValidationResult:
         item_id, error = self._string_arg(args, "item")
@@ -153,25 +178,29 @@ class RuleEngine:
             return _reject(f"Unknown item: {item_id}")
         if item.portable and item_id not in state.inventory:
             return _reject(f"You do not have the {item.name}.")
-        if not item.portable and item_id not in state.room_items.get(state.room, []):
+        if not item.portable and not self.world.item_visible(item_id, state):
             return _reject(f"The {item.name} is not here.")
+
+        target_id: str | None = None
+        if "target" in args:
+            target_id, target_error = self._string_arg(args, "target")
+            if target_error:
+                return _reject(target_error)
+            location = self._validate_use_target(target_id or "", item_id, state)
+            if not location.valid:
+                return location
 
         direction = args.get("direction")
         if direction is not None and not isinstance(direction, str):
             return _reject("'direction' must be a string.")
-        matches, door_error = self._matching_doors(item_id, state, direction)
-        if door_error:
-            # A direction was supplied but the key does not open that exit.
-            if direction is not None and item_id in {
-                door.key_item for door in self.world.doors.values()
-            }:
+        if target_id is None:
+            matches, door_error = self._matching_doors(item_id, state, direction)
+            if door_error:
                 return _reject(door_error)
-            if direction is not None and self.world.interactions.get(item_id) is None:
-                return _reject(door_error)
-        if matches:
-            if len(matches) > 1 and direction is None:
-                return _reject("More than one door fits that key; name a direction.")
-            return _ok()
+            if matches:
+                if len(matches) > 1 and direction is None:
+                    return _reject("More than one door fits that key; name a direction.")
+                return _ok()
 
         interaction = self.world.interactions.get(item_id)
         if interaction is None:
@@ -209,7 +238,11 @@ class RuleEngine:
         if not npcs_here:
             return _reject("You need a shopkeeper to trade.")
         if side == "buy":
-            stocked = [npc for npc in npcs_here if item_id in npc.stock]
+            stocked = [
+                npc
+                for npc in npcs_here
+                if item_id in npc.stock and state.stock.get(item_id, 0) > 0
+            ]
             if not stocked:
                 return _reject(f"The {item.name} is not in stock.")
             price = stocked[0].stock[item_id]
@@ -231,12 +264,15 @@ class RuleEngine:
         target = target.strip()
         if target in self.world.rooms[state.room].exits:
             return _ok()
+        if target in self.world.features:
+            feature = self.world.features[target]
+            if feature.room != state.room:
+                return _reject(f"The {feature.name} is not here.")
+            return _ok()
         if target in self.world.items:
             item = self.world.items[target]
-            visible = (
-                target in state.room_items.get(state.room, [])
-                or target in state.inventory
-                or (target in state.stock and self.world.npcs_in_room(state.room))
+            visible = self.world.item_visible(target, state) or (
+                target in state.stock and self.world.npcs_in_room(state.room)
             )
             if not visible and item.portable:
                 return _reject(f"You do not see the {item.name} here.")

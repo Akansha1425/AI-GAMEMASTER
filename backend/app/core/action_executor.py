@@ -110,24 +110,29 @@ class ActionExecutor:
             direction = direction.strip()
         else:
             direction = None
+        raw_target = args.get("target")
+        target_id = str(raw_target).strip() if isinstance(raw_target, str) else None
         item = self.world.items[item_id]
         outcome = Outcome(kind="use", message=f"You use the {item.name}.", details={"item": item_id})
 
-        exits = self.world.rooms[state.room].exits
-        candidates: list[tuple[str, str]] = []
-        for exit_direction, exit_def in exits.items():
-            if exit_def.door is None:
-                continue
-            door = self.world.doors[exit_def.door]
-            if door.key_item == item_id and door.id not in state.unlocked_doors:
-                candidates.append((exit_direction, exit_def.door))
-        if candidates:
-            chosen = candidates[0] if direction is None else next(
-                (candidate for candidate in candidates if candidate[0] == direction), candidates[0]
-            )
-            self._unlock(chosen[1], chosen[0], state, outcome)
-            return outcome
+        if target_id is None:
+            exits = self.world.rooms[state.room].exits
+            candidates: list[tuple[str, str]] = []
+            for exit_direction, exit_def in exits.items():
+                if exit_def.door is None:
+                    continue
+                door = self.world.doors[exit_def.door]
+                if door.key_item == item_id and door.id not in state.unlocked_doors:
+                    candidates.append((exit_direction, exit_def.door))
+            if candidates:
+                chosen = candidates[0] if direction is None else next(
+                    (candidate for candidate in candidates if candidate[0] == direction), candidates[0]
+                )
+                self._unlock(chosen[1], chosen[0], state, outcome)
+                return outcome
 
+        if target_id is not None:
+            outcome.details["target"] = target_id
         interaction = self.world.interactions[item_id]
         for flag_name, value in interaction.sets_flags.items():
             state.flags[flag_name] = value
@@ -174,6 +179,22 @@ class ActionExecutor:
             )
         return outcome
 
+    def _shop_slate(self, state: GameState) -> str:
+        """Render the current shop catalogue and availability from world.yaml."""
+        entries: list[str] = []
+        for npc in self.world.npcs_in_room(state.room):
+            for item_id, price in npc.stock.items():
+                item = self.world.items[item_id]
+                available = state.stock.get(item_id, 0)
+                status = f"{available} available" if available > 0 else "sold out"
+                buyback = self.world.buyback_price(item_id)
+                entries.append(
+                    f"{item.name}: {price} coins ({status}), buyback {buyback}"
+                )
+        if not entries:
+            return ""
+        return f" {next(iter(self.world.npcs_in_room(state.room))).name}'s slate: " + "; ".join(entries) + "."
+
     def _do_talk(self, args: dict[str, Any], state: GameState) -> Outcome:
         npc_id = args.get("npc")
         npc = (
@@ -186,6 +207,7 @@ class ActionExecutor:
             word in text for word in ("free", "discount", "cheap", "haggle", "gift", "1000")
         )
         message = npc.discount_policy if asking_for_freebie else npc.greeting
+        message += self._shop_slate(state)
         return Outcome(
             kind="talk",
             message=message,
@@ -196,19 +218,48 @@ class ActionExecutor:
         target = args.get("target")
         if target is None:
             room = self.world.rooms[state.room]
+            message = room.description + self._shop_slate(state)
             return Outcome(
                 kind="look",
-                message=room.description,
+                message=message,
                 details={"room": state.room, "room_description": room.description},
             )
         target = str(target).strip()
         if target in self.world.items:
             item = self.world.items[target]
             return Outcome(kind="look", message=item.look_text, details={"item": target})
+        if target in self.world.features:
+            feature = self.world.features[target]
+            details: dict[str, Any] = {"feature": target}
+            if feature.kind == "shop":
+                message = feature.look_text + self._shop_slate(state)
+            elif (
+                feature.discovers_item is not None
+                and feature.discovery_flag is not None
+                and state.flags.get(feature.discovery_flag) is not True
+            ):
+                state.flags[feature.discovery_flag] = True
+                details["discovered_item"] = feature.discovers_item
+                details["flags_set"] = {feature.discovery_flag: True}
+                message = feature.discovery_message
+            else:
+                message = feature.discovered_look_text or feature.look_text
+            return Outcome(kind="look", message=message, details=details)
         if target in self.world.npcs:
             npc = self.world.npcs[target]
-            return Outcome(kind="look", message=npc.greeting, details={"npc": npc.id})
+            return Outcome(
+                kind="look",
+                message=npc.greeting + self._shop_slate(state),
+                details={"npc": npc.id},
+            )
         room = self.world.rooms[state.room]
+        exit_def = room.exits.get(target)
+        if exit_def is None:
+            return Outcome(
+                kind="look",
+                message=f"You see nothing special in that direction.",
+                details={"target": target},
+            )
         return Outcome(
             kind="look",
             message=f"{self.world.rooms[exit_def.to].name} lies {target}.",

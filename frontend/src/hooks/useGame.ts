@@ -127,6 +127,14 @@ export function useGame() {
         const message = errorMessage(cause);
         setError(message);
         append("error", message, "Request failed");
+        // A failed request may still have reached the backend. Always re-read
+        // authoritative state so the UI cannot keep showing an optimistic view.
+        try {
+          const latest = await api.session(sessionRef.current);
+          if (latest.state) setState(latest.state);
+        } catch {
+          /* Keep the last known state if the backend is still unavailable. */
+        }
       } finally {
         setBusy(false);
       }

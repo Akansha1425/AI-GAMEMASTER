@@ -14,7 +14,7 @@ _ALLOWED_ARGS: dict[str, set[str]] = {
     "move": {"direction"},
     "take": {"item"},
     "drop": {"item"},
-    "use": {"item", "direction"},
+    "use": {"item", "direction", "target"},
     "talk": {"npc", "text"},
     "trade": {"side", "item"},
     "look": {"target"},
@@ -45,12 +45,10 @@ def validate_action_shape(action: Action) -> None:
     missing = required - set(action.args)
     if missing:
         raise ValueError(f"action '{action.type}' is missing args: {sorted(missing)}")
-    for key in missing:
-        if key in action.args:
-            raise ValueError(f"action '{action.type}' is missing args: {sorted(missing)}")
+    unknown = set(action.args) - allowed
+    if unknown:
+        raise ValueError(f"action '{action.type}' has unknown args: {sorted(unknown)}")
     for key, value in action.args.items():
-        if key not in allowed:
-            continue
         if value is not None and not isinstance(value, str):
             raise ValueError(f"arg '{key}' must be a string or null")
         if isinstance(value, str) and len(value) > 200:
@@ -87,5 +85,10 @@ def world_catalog(world: World) -> dict[str, Any]:
             room_id: sorted(room.exits) for room_id, room in world.rooms.items()
         },
         "npc_ids": sorted(world.npcs),
+        "feature_ids": sorted(world.features),
+        "feature_aliases": {
+            feature_id: list(feature.aliases)
+            for feature_id, feature in world.features.items()
+        },
         "flag_ids": sorted(world.flags),
     }
