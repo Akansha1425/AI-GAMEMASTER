@@ -62,6 +62,7 @@ class DoorDef:
 class NpcDef:
     id: str
     name: str
+    aliases: tuple[str, ...]
     room: str
     personality: str
     greeting: str
@@ -80,6 +81,9 @@ class FeatureDef:
     aliases: tuple[str, ...]
     look_text: str
     kind: str = "scenery"
+    linked_door: str | None = None
+    look_text_when_locked: str = ""
+    look_text_when_unlocked: str = ""
     discovers_item: str | None = None
     discovery_flag: str | None = None
     discovery_message: str = ""
@@ -94,6 +98,7 @@ class InteractionDef:
     health_delta: int = 0
     consume: bool = False
     message: str = ""
+    repeat_message: str = ""
 
 
 @dataclass(frozen=True)
@@ -115,6 +120,7 @@ class World:
     interactions: dict[str, InteractionDef]
     _alias_index: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
     _feature_alias_index: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
+    _npc_alias_index: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
 
     @staticmethod
     def normalize_alias(value: str) -> str:
@@ -171,6 +177,10 @@ class World:
     def feature_matches(self, text: str) -> list[str]:
         key = self.normalize_alias(text)
         return sorted(set(self._feature_alias_index.get(key, ())))
+
+    def npc_matches(self, text: str) -> list[str]:
+        key = self.normalize_alias(text)
+        return sorted(set(self._npc_alias_index.get(key, ())))
 
     def item_is_hidden(self, item_id: str, state: Any) -> bool:
         item = self.items.get(item_id)
@@ -409,6 +419,7 @@ def load_world(path: str | Path) -> World:
     if len(npcs_raw) != 1:
         _fail("npcs", f"expected exactly 1 shopkeeper, found {len(npcs_raw)}")
     npcs: dict[str, NpcDef] = {}
+    npc_alias_index: dict[str, list[str]] = {}
     declared_stock: set[str] = set()
     for npc_id, value in npcs_raw.items():
         path = f"npcs.{npc_id}"
@@ -443,9 +454,19 @@ def load_world(path: str | Path) -> World:
             if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
                 _fail(item_path, "quantity must be a non-negative integer")
             stock_quantities[item_id] = quantity
+        npc_name = _text(npc, "name", path)
+        npc_aliases = tuple(dict.fromkeys(
+            [npc_id.replace("_", " "), npc_name.lower()]
+            + _string_list(npc.get("aliases", []), f"{path}.aliases")
+        ))
+        for alias in npc_aliases:
+            key = World.normalize_alias(alias)
+            if key:
+                npc_alias_index.setdefault(key, []).append(npc_id)
         npcs[npc_id] = NpcDef(
             id=npc_id,
-            name=_text(npc, "name", path),
+            name=npc_name,
+            aliases=npc_aliases,
             room=room_id,
             personality=_text(npc, "personality", path),
             greeting=_text(npc, "greeting", path),
@@ -469,13 +490,30 @@ def load_world(path: str | Path) -> World:
         if room_id not in rooms:
             _fail(f"{path}.room", f"unknown room '{room_id}'")
         kind = feature.get("kind", "scenery")
-        if kind not in {"scenery", "shop"}:
-            _fail(f"{path}.kind", "expected 'scenery' or 'shop'")
+        if kind not in {"scenery", "shop", "door"}:
+            _fail(f"{path}.kind", "expected 'scenery', 'shop' or 'door'")
         look_text = feature.get("look_text", "")
         if not isinstance(look_text, str):
             _fail(f"{path}.look_text", "expected a string")
-        if kind == "scenery" and not look_text.strip():
-            _fail(f"{path}.look_text", "scenery requires a non-empty look_text")
+        if kind in {"scenery", "door"} and not look_text.strip():
+            _fail(f"{path}.look_text", f"{kind} requires a non-empty look_text")
+        linked_door = feature.get("linked_door")
+        if kind == "door" and linked_door not in doors:
+            _fail(f"{path}.linked_door", "door features require a known linked_door")
+        if linked_door is not None and linked_door not in doors:
+            _fail(f"{path}.linked_door", f"unknown door '{linked_door}'")
+        look_text_when_locked = feature.get("look_text_when_locked", "")
+        look_text_when_unlocked = feature.get("look_text_when_unlocked", "")
+        for key, value in (
+            ("look_text_when_locked", look_text_when_locked),
+            ("look_text_when_unlocked", look_text_when_unlocked),
+        ):
+            if not isinstance(value, str):
+                _fail(f"{path}.{key}", "expected a string")
+        if linked_door is not None and not (
+            look_text_when_locked.strip() and look_text_when_unlocked.strip()
+        ):
+            _fail(path, "linked features require both locked and unlocked look texts")
         discovers_item = feature.get("discovers_item")
         discovery_flag = feature.get("discovery_flag")
         if (discovers_item is None) != (discovery_flag is None):
@@ -504,6 +542,9 @@ def load_world(path: str | Path) -> World:
             aliases=aliases,
             look_text=look_text.strip(),
             kind=kind,
+            linked_door=linked_door,
+            look_text_when_locked=look_text_when_locked.strip(),
+            look_text_when_unlocked=look_text_when_unlocked.strip(),
             discovers_item=discovers_item,
             discovery_flag=discovery_flag,
             discovery_message=feature.get("discovery_message", ""),
@@ -573,6 +614,9 @@ def load_world(path: str | Path) -> World:
         consume = _boolean(interaction, "consume", path)
         if consume and not items[item_id].consumable:
             _fail(f"{path}.consume", "item is not marked consumable")
+        repeat_message = interaction.get("repeat_message", "")
+        if not isinstance(repeat_message, str):
+            _fail(f"{path}.repeat_message", "expected a string")
         interactions[item_id] = InteractionDef(
             item_id=item_id,
             requires=requires,
@@ -580,14 +624,18 @@ def load_world(path: str | Path) -> World:
             health_delta=health_delta,
             consume=consume,
             message=_text(interaction, "message", path),
+            repeat_message=repeat_message.strip(),
         )
 
     start_room = _text(starting, "room", "starting")
     if start_room not in rooms:
         _fail("starting.room", f"unknown room '{start_room}'")
+    max_health = _integer(starting, "max_health", "starting")
+    if max_health < 1:
+        _fail("starting.max_health", "must be at least 1")
     start_health = _integer(starting, "health", "starting")
-    if not 0 < start_health <= 10:
-        _fail("starting.health", "must be between 1 and 10")
+    if not 0 < start_health <= max_health:
+        _fail("starting.health", f"must be between 1 and {max_health}")
     start_coins = _integer(starting, "coins", "starting")
     if start_coins < 0:
         _fail("starting.coins", "cannot be negative")
@@ -628,5 +676,8 @@ def load_world(path: str | Path) -> World:
         _alias_index={key: tuple(sorted(set(values))) for key, values in alias_index.items()},
         _feature_alias_index={
             key: tuple(sorted(set(values))) for key, values in feature_alias_index.items()
+        },
+        _npc_alias_index={
+            key: tuple(sorted(set(values))) for key, values in npc_alias_index.items()
         },
     )

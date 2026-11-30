@@ -10,10 +10,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .ai.llm_client import LLMUnavailable
+from .ai.llm_client import LLMInvalidResponse, LLMUnavailable
 from .api import game, health, sessions
 from .config import ROOT_DIR, Settings
 from .core.game_service import GameService, SnapshotNotFound, build_service
+from .core.world_loader import load_world
 from .logging.game_logger import get_logger
 from .persistence.repository import SessionNotFound
 
@@ -34,8 +35,9 @@ def create_app(settings: Settings | None = None, service: GameService | None = N
             app.state.game_service = build_service(settings)
         yield
 
+    world_title = service.world.title if service is not None else load_world(settings.world_file).title
     app = FastAPI(
-        title="AI Game Master — THE LOST BEACON",
+        title=f"AI Game Master — {world_title}",
         version="1.0.0",
         lifespan=lifespan,
     )
@@ -80,7 +82,10 @@ def create_app(settings: Settings | None = None, service: GameService | None = N
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     @app.exception_handler(LLMUnavailable)
-    async def llm_unavailable(request: Request, exc: LLMUnavailable) -> JSONResponse:
+    @app.exception_handler(LLMInvalidResponse)
+    async def llm_unavailable(
+        request: Request, exc: LLMUnavailable | LLMInvalidResponse
+    ) -> JSONResponse:
         del request
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 

@@ -30,6 +30,7 @@ class ParseResult(BaseModel):
     clarification_question: str | None = None
     raw_response: str | None = None
     parser_latency_s: float = 0.0
+    model_latency_s: float = 0.0
 
 
 class ActionResult(BaseModel):

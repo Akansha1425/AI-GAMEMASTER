@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from time import perf_counter
+from typing import Any
 
 from ..ai.llm_client import LLMInvalidResponse, LLMUnavailable
+from ..ai.schemas import sanitize_text
 from ..config import Settings
 from ..logging.game_logger import get_logger
 from ..models.actions import ActionResult, ParseResult
@@ -17,6 +21,15 @@ from .state_manager import clone_state, create_initial_state, to_state_view
 from .world_loader import World
 
 logger = get_logger(__name__)
+
+
+def _bounded_details(details: dict[str, Any]) -> dict[str, str]:
+    """Serialise engine facts for the inspector without dumping large payloads."""
+    result: dict[str, str] = {}
+    for key, value in list(details.items())[:8]:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        result[key] = str(text)[:300]
+    return result
 
 
 class SnapshotNotFound(LookupError):
@@ -39,6 +52,7 @@ class GameService:
         self.settings = settings
         self.rules = RuleEngine(world)
         self.executor = ActionExecutor(world)
+        self._turn_locks: dict[str, asyncio.Lock] = {}
 
     def new_game(self, session_id: str):
         state = create_initial_state(session_id, self.world)
@@ -58,19 +72,51 @@ class GameService:
         state = self.repository.load_snapshot(session_id, slot)
         if state is None:
             raise SnapshotNotFound(f"No save in slot '{slot}' for session '{session_id}'")
+        check_invariants(state, self.world)
         self.repository.save(state)
         return state
 
+    def _debug_base(self, turn: int, player_input: str, ended: bool = False) -> dict[str, Any]:
+        """One complete, additive debug shape for every turn response."""
+        return {
+            "mode": self.settings.mode,
+            "model": self.settings.llm_model if not self.settings.mock_llm else "mock-parser",
+            "turn": turn,
+            "input": sanitize_text(player_input, self.settings.max_player_input_chars),
+            "raw_parser_response": None,
+            "parsed_actions": [],
+            "action_results": [],
+            "engine_results": [],
+            "parser_latency_s": 0.0,
+            "engine_latency_s": 0.0,
+            "model_latency_s": 0.0,
+            "parser_error": None,
+            "needs_clarification": False,
+            "narration": "",
+            "ended": ended,
+        }
+
     async def process_turn(self, session_id: str, player_input: str) -> TurnResponse:
+        lock = self._turn_locks.setdefault(session_id, asyncio.Lock())
+        async with lock:
+            return await self._process_turn(session_id, player_input)
+
+    async def _process_turn(self, session_id: str, player_input: str) -> TurnResponse:
         before = self.repository.require(session_id)
 
         if before.status != "playing":
+            narration = (
+                f"This story has already ended ({before.status}). "
+                "Start a new game to play again."
+            )
+            ended_debug = self._debug_base(before.turn_count, player_input, ended=True)
+            ended_debug["narration"] = narration
             return TurnResponse(
-                narration=f"This story has already ended ({before.status}). Start a new game to play again.",
+                narration=narration,
                 actions=[],
                 needs_clarification=False,
                 state=to_state_view(before),
-                debug={"mode": self.settings.mode, "turn": before.turn_count, "ended": True},
+                debug=ended_debug,
             )
 
         parse_started = perf_counter()
@@ -90,19 +136,21 @@ class GameService:
         parser_latency = perf_counter() - parse_started
         parsed.parser_latency_s = round(parser_latency, 4)
 
-        debug: dict[str, object] = {
-            "mode": self.settings.mode,
-            "model": self.settings.llm_model if not self.settings.mock_llm else "mock-parser",
-            "turn": before.turn_count + 1,
-            "raw_parser_response": parsed.raw_response,
-            "parsed_actions": [action.model_dump() for action in parsed.actions],
-            "parser_latency_s": round(parser_latency, 4),
-            "engine_latency_s": 0.0,
-            "parser_error": parse_error,
-        }
+        debug = self._debug_base(before.turn_count + 1, player_input)
+        debug.update(
+            {
+                "raw_parser_response": parsed.raw_response,
+                "parsed_actions": [action.model_dump() for action in parsed.actions],
+                "parser_latency_s": round(parser_latency, 4),
+                "parser_error": parse_error,
+                "model_latency_s": parsed.model_latency_s,
+            }
+        )
 
         if parsed.needs_clarification or not parsed.actions:
             question = parsed.clarification_question or "Could you rephrase that command?"
+            debug["needs_clarification"] = True
+            debug["narration"] = question
             return TurnResponse(
                 narration=question,
                 actions=[],
@@ -147,13 +195,25 @@ class GameService:
         engine_latency = perf_counter() - engine_started
 
         check_invariants(working, self.world)
+        if hasattr(self.narrator, "last_model_latency_s"):
+            self.narrator.last_model_latency_s = 0.0
         narration = await self.narrator.narrate(outcomes, before, working)
         # Persist only after narration succeeds; model failures leave state untouched.
         self.repository.save(working)
 
+        narrator_latency = float(getattr(self.narrator, "last_model_latency_s", 0.0))
         debug["engine_latency_s"] = round(engine_latency, 4)
         debug["action_results"] = [result.model_dump() for result in action_results]
-        debug["mode"] = self.settings.mode
+        debug["engine_results"] = [
+            {
+                "kind": outcome.kind,
+                "message": outcome.message,
+                "details": _bounded_details(outcome.details),
+            }
+            for outcome in outcomes
+        ]
+        debug["model_latency_s"] = round(parsed.model_latency_s + narrator_latency, 4)
+        debug["narration"] = narration
         return TurnResponse(
             narration=narration,
             actions=action_results,

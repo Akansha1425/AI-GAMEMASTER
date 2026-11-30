@@ -21,6 +21,8 @@ def world_metadata(request: Request) -> dict[str, object]:
         "title": world.title,
         "tagline": world.tagline,
         "mode": service.settings.mode,
+        "max_health": world.starting["max_health"],
+        "inventory_capacity": world.starting["inventory_capacity"],
         "rooms": {
             room_id: {"name": room.name, "description": room.description}
             for room_id, room in world.rooms.items()

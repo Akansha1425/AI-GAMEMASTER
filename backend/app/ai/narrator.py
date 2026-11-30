@@ -10,6 +10,11 @@ from .prompts import narrator_messages
 
 
 class LLMNarrator:
+    def __init__(self, client: LLMClient, settings: Settings) -> None:
+        self.client = client
+        self.settings = settings
+        self.last_model_latency_s = 0.0
+
     async def narrate(
         self,
         outcomes: list[Outcome],
@@ -38,6 +43,7 @@ class LLMNarrator:
             max_tokens=self.settings.narrator_max_tokens,
             temperature=self.settings.llm_temperature,
         )
+        self.last_model_latency_s = result.latency_s
         if not result.text:
             return self._fallback(outcomes)
         return result.text
@@ -46,13 +52,11 @@ class LLMNarrator:
     def _fallback(outcomes: list[Outcome]) -> str:
         return " ".join(outcome.message for outcome in outcomes)
 
-    def __init__(self, client: LLMClient, settings: Settings) -> None:
-        self.client = client
-        self.settings = settings
-
 
 class MockNarrator:
     """Controlled narration for MOCK_LLM=1; uses only engine outcome messages."""
+
+    last_model_latency_s = 0.0
 
     async def narrate(
         self,

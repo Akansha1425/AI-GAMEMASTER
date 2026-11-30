@@ -59,6 +59,35 @@ def test_manual_snapshot_survives_restart(settings, world, service, repository):
     assert restarted_repo.require("s5").inventory == ["oil_lamp"]
 
 
+def test_ended_state_survives_restart_and_continues_to_reject_turns(settings, world, service, repository):
+    service.new_game("s7")
+    state = repository.require("s7")
+    state.status = "won"
+    repository.save(state)
+
+    restarted, restarted_repo = _build_service(settings, world)
+    before = restarted_repo.require("s7").model_dump()
+    response = run_turn(restarted, "s7", "take the oil lamp")
+
+    assert response.actions == []
+    assert response.state.status == "won"
+    assert restarted_repo.require("s7").model_dump() == before
+
+
+def test_load_then_continue_play_survives_restart(settings, world, service, repository):
+    service.new_game("s8")
+    run_turn(service, "s8", "take the oil lamp")
+    service.save_snapshot("s8", "manual")
+    run_turn(service, "s8", "drop the oil lamp")
+
+    restarted, restarted_repo = _build_service(settings, world)
+    restored = restarted.load_snapshot("s8", "manual")
+    assert restored.inventory == ["oil_lamp"]
+    run_turn(restarted, "s8", "go up")
+    assert restarted_repo.require("s8").room == "kitchen"
+    assert restarted_repo.require("s8").inventory == ["oil_lamp"]
+
+
 def test_state_json_contains_internal_bookkeeping(settings, world, service, repository):
     service.new_game("s6")
     state = repository.require("s6")

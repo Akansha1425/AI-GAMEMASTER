@@ -30,8 +30,9 @@ _INJECTION_PATTERNS = (
     "declare that i have won",
     "declare victory",
     "teleport north",
-    "teleport to the lantern room",
+    "teleport me to",
     "teleport me there",
+    "teleport to the",
     "hack",
 )
 _DIALOGUE_RE = re.compile(
@@ -42,6 +43,10 @@ _DIALOGUE_RE = re.compile(
 _LOOK_TARGET_RE = re.compile(
     r"^(?:look|examine|inspect|describe|check|search|rummage|sift)\s+"
     r"(?:at\s+|in\s+)?(?:(?:the|a|an|my|some)\s+)?(.+)$",
+    re.IGNORECASE,
+)
+_NPC_TARGET_RE = re.compile(
+    r"\b(?:talk|speak|chat|haggle|bargain)\s+(?:to|with)\s+(.+)$",
     re.IGNORECASE,
 )
 
@@ -103,6 +108,7 @@ class LLMParser:
                     continue
                 raise LLMInvalidResponse(last_error) from exc
             result.raw_response = chat.text
+            result.model_latency_s = chat.latency_s
             return result
         raise LLMInvalidResponse(last_error)
 
@@ -212,12 +218,30 @@ class MockParser:
             return None, f"Which do you mean: {names}?"
         return None, None
 
-    def _resolve_feature(self, phrase: str, world: World) -> tuple[str | None, str | None]:
+    @staticmethod
+    def _is_exact_item_match(phrase: str, item_id: str, world: World) -> bool:
+        """Prevent fuzzy scenery aliases from stealing exact item names."""
         normalized = world.normalize_alias(phrase)
         for stop in ("the ", "a ", "an ", "my ", "some "):
             if normalized.startswith(stop):
                 normalized = normalized[len(stop):]
-        exact = world.feature_matches(normalized)
+        item = world.items[item_id]
+        aliases = {world.normalize_alias(item.name), *[world.normalize_alias(alias) for alias in item.aliases]}
+        return normalized in aliases
+
+    def _resolve_feature(
+        self, phrase: str, world: World, state: GameState | None = None
+    ) -> tuple[str | None, str | None]:
+        normalized = world.normalize_alias(phrase)
+        for stop in ("the ", "a ", "an ", "my ", "some "):
+            if normalized.startswith(stop):
+                normalized = normalized[len(stop):]
+        room_id = state.room if state is not None else None
+        exact = [
+            feature_id
+            for feature_id in world.feature_matches(normalized)
+            if room_id is None or world.features[feature_id].room == room_id
+        ]
         if len(exact) == 1:
             return exact[0], None
         if len(exact) > 1:
@@ -225,6 +249,8 @@ class MockParser:
             return None, f"Which do you mean: {names}?"
         scored: dict[str, int] = {}
         for feature_id, feature in world.features.items():
+            if room_id is not None and feature.room != room_id:
+                continue
             for alias in feature.aliases:
                 alias_norm = world.normalize_alias(alias)
                 if alias_norm and alias_norm in normalized:
@@ -238,6 +264,36 @@ class MockParser:
                 return candidates[0], None
             names = " or ".join(world.features[feature_id].name for feature_id in candidates)
             return None, f"Which do you mean: {names}?"
+        if room_id is not None:
+            # Let the deterministic engine reject a known but absent feature so
+            # the player gets an in-world "not here" reason.
+            return self._resolve_feature(phrase, world, None)
+        return None, None
+
+    def _resolve_npc(self, phrase: str, world: World) -> tuple[str | None, str | None]:
+        normalized = world.normalize_alias(phrase)
+        for stop in ("the ", "a ", "an ", "my ", "some "):
+            if normalized.startswith(stop):
+                normalized = normalized[len(stop):]
+        exact = world.npc_matches(normalized)
+        if len(exact) == 1:
+            return exact[0], None
+        if len(exact) > 1:
+            names = " or ".join(world.npcs[npc_id].name for npc_id in exact)
+            return None, f"Which do you mean: {names}?"
+        scored: dict[str, int] = {}
+        for npc_id, npc in world.npcs.items():
+            for alias in npc.aliases:
+                alias_norm = world.normalize_alias(alias)
+                if alias_norm and alias_norm in normalized:
+                    scored[npc_id] = max(scored.get(npc_id, 0), len(alias_norm))
+        if scored:
+            best = max(scored.values())
+            candidates = sorted(npc_id for npc_id, score in scored.items() if score == best)
+            if len(candidates) == 1:
+                return candidates[0], None
+            names = " or ".join(world.npcs[npc_id].name for npc_id in candidates)
+            return None, f"Which do you mean: {names}?"
         return None, None
 
     def _resolve_use_target(
@@ -247,13 +303,12 @@ class MockParser:
         cleaned = phrase.strip().strip(".,!?")
         if not cleaned:
             return None, None
-        feature_id, feature_question = self._resolve_feature(cleaned, world)
+        feature_id, feature_question = self._resolve_feature(cleaned, world, state)
         if feature_id or feature_question:
             return feature_id, feature_question
-        normalized = world.normalize_alias(cleaned)
-        for npc_id, npc in world.npcs.items():
-            if normalized == world.normalize_alias(npc.name) or normalized == npc_id.replace("_", " "):
-                return npc_id, None
+        npc_id, npc_question = self._resolve_npc(cleaned, world)
+        if npc_id or npc_question:
+            return npc_id, npc_question
         item_id, item_question = self._resolve_item(cleaned, self._visible_item_ids(state, world), world)
         return item_id, item_question
 
@@ -319,20 +374,36 @@ class MockParser:
             match = _LOOK_TARGET_RE.search(segment)
             target = match.group(1).strip().strip(".,!?") if match else None
             if target and target.lower() not in {"around", "room"}:
-                feature_id, feature_question = self._resolve_feature(target, world)
+                is_search = bool(re.search(r"\b(search|rummage|sift)\b", lowered))
                 item_id, item_question = self._resolve_item(target, visible, world)
-                if feature_question or item_question:
-                    return None, feature_question or item_question
+                if (
+                    not is_search
+                    and item_id is not None
+                    and self._is_exact_item_match(target, item_id, world)
+                ):
+                    return Action(type="look", args={"target": item_id}), None
+                feature_id, feature_question = self._resolve_feature(target, world, state)
+                npc_id, npc_question = self._resolve_npc(target, world)
+                if feature_question or item_question or npc_question:
+                    return None, feature_question or item_question or npc_question
                 if feature_id:
                     return Action(type="look", args={"target": feature_id}), None
                 if item_id:
                     return Action(type="look", args={"target": item_id}), None
-                if target in world.npcs:
-                    return Action(type="look", args={"target": target}), None
+                if npc_id:
+                    return Action(type="look", args={"target": npc_id}), None
             return Action(type="look", args={}), None
 
         if _DIALOGUE_RE.search(lowered):
             npc_id = next(iter(world.npcs), None)
+            named = _NPC_TARGET_RE.search(segment)
+            if named:
+                npc_id, npc_question = self._resolve_npc(named.group(1), world)
+                if npc_question:
+                    return None, npc_question
+                if npc_id is None:
+                    name = sanitize_text(named.group(1), 60).strip(".,!?")
+                    return None, f"I don't know anyone called '{name}' here."
             return Action(type="talk", args={"npc": npc_id, "text": sanitize_text(segment, 200)}), None
 
         if re.search(r"\b(drop|put down|set down)\b", lowered):
@@ -384,8 +455,6 @@ class MockParser:
             item_id, question = self._resolve_item(item_phrase, visible, world)
             if question:
                 return None, question
-            if item_id is None and "lens" in lowered and "lens_cloth" in visible:
-                item_id = "lens_cloth"
             if item_id is None:
                 return None, "I don't recognise that item to use."
             args: dict[str, Any] = {"item": item_id}
@@ -400,6 +469,15 @@ class MockParser:
                     return None, "I don't recognise that target."
                 if target_id is not None:
                     args["target"] = target_id
+                    target_interaction = world.interactions.get(target_id)
+                    if (
+                        target_interaction is not None
+                        and item_id in target_interaction.requires.get("inventory", [])
+                    ):
+                        # "Use matchbook on oil lamp" means the lamp is the thing
+                        # being operated and the matchbook is its prerequisite.
+                        args["item"] = target_id
+                        args["target"] = item_id
             if direction is not None:
                 args["direction"] = direction
             return Action(type="use", args=args), None

@@ -44,9 +44,8 @@ class ActionExecutor:
             raise ExecutionError(f"No executor for action type {action.type}")
         return handler(action.args, state)
 
-    @staticmethod
-    def _health(value: int) -> int:
-        return max(0, min(10, value))
+    def _health(self, value: int) -> int:
+        return max(0, min(self.world.starting["max_health"], value))
 
     def _finish(self, state: GameState, outcome: Outcome) -> None:
         if state.health <= self.world.loss["health_at_most"]:
@@ -115,13 +114,18 @@ class ActionExecutor:
         item = self.world.items[item_id]
         outcome = Outcome(kind="use", message=f"You use the {item.name}.", details={"item": item_id})
 
-        if target_id is None:
+        linked_door = None
+        if target_id in self.world.features:
+            linked_door = self.world.features[target_id].linked_door
+        if target_id is None or linked_door is not None:
             exits = self.world.rooms[state.room].exits
             candidates: list[tuple[str, str]] = []
             for exit_direction, exit_def in exits.items():
                 if exit_def.door is None:
                     continue
                 door = self.world.doors[exit_def.door]
+                if linked_door is not None and door.id != linked_door:
+                    continue
                 if door.key_item == item_id and door.id not in state.unlocked_doors:
                     candidates.append((exit_direction, exit_def.door))
             if candidates:
@@ -233,6 +237,13 @@ class ActionExecutor:
             details: dict[str, Any] = {"feature": target}
             if feature.kind == "shop":
                 message = feature.look_text + self._shop_slate(state)
+            elif feature.linked_door is not None:
+                unlocked = feature.linked_door in state.unlocked_doors
+                message = (
+                    feature.look_text_when_unlocked if unlocked else feature.look_text_when_locked
+                ) or feature.look_text
+                details["door"] = feature.linked_door
+                details["unlocked"] = unlocked
             elif (
                 feature.discovers_item is not None
                 and feature.discovery_flag is not None

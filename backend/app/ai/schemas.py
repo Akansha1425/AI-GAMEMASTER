@@ -80,11 +80,22 @@ def world_catalog(world: World) -> dict[str, Any]:
         "actions": sorted(_ALLOWED_ARGS),
         "item_ids": sorted(world.items),
         "item_names": {item_id: item.name for item_id, item in world.items.items()},
+        "item_aliases": {
+            item_id: list(item.aliases) for item_id, item in world.items.items()
+        },
+        "item_descriptions": {
+            item_id: item.description for item_id, item in world.items.items()
+        },
         "room_ids": sorted(world.rooms),
         "exit_directions": {
             room_id: sorted(room.exits) for room_id, room in world.rooms.items()
         },
         "npc_ids": sorted(world.npcs),
+        "npc_names": {npc_id: npc.name for npc_id, npc in world.npcs.items()},
+        "npc_aliases": {
+            npc_id: list(npc.aliases) for npc_id, npc in world.npcs.items()
+        },
+        "door_names": {door_id: door.name for door_id, door in world.doors.items()},
         "feature_ids": sorted(world.features),
         "feature_aliases": {
             feature_id: list(feature.aliases)

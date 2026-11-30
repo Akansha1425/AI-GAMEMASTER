@@ -137,7 +137,10 @@ class RuleEngine:
                 return _reject(f"That will not work until '{flag_name}' is ready.")
         for flag_name, forbidden in requires.get("flags_false", {}).items():
             if forbidden and state.flags.get(flag_name) is True:
-                return _reject(f"That cannot be done while '{flag_name}' is true.")
+                return _reject(
+                    interaction.repeat_message
+                    or f"That cannot be done while '{flag_name}' is true."
+                )
         if "health_below" in requires and state.health >= requires["health_below"]:
             return _reject("You are already at full strength.")
         if "health_above" in requires and state.health <= requires["health_above"]:
@@ -193,7 +196,10 @@ class RuleEngine:
         direction = args.get("direction")
         if direction is not None and not isinstance(direction, str):
             return _reject("'direction' must be a string.")
-        if target_id is None:
+        linked_door = None
+        if target_id in self.world.features:
+            linked_door = self.world.features[target_id].linked_door
+        if target_id is None or linked_door is not None:
             matches, door_error = self._matching_doors(item_id, state, direction)
             if door_error:
                 return _reject(door_error)

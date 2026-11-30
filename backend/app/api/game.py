@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..ai.llm_client import LLMUnavailable
+from ..ai.llm_client import LLMInvalidResponse, LLMUnavailable
 from ..core.state_manager import to_state_view
 from ..models.responses import NewGameResponse, TurnResponse
 from ..persistence.repository import SessionNotFound
@@ -37,5 +37,5 @@ async def turn(request_body: TurnRequest, request: Request) -> TurnResponse:
         return await service.process_turn(request_body.session_id, request_body.input)
     except SessionNotFound as exc:
         raise HTTPException(status_code=404, detail="Unknown session") from exc
-    except LLMUnavailable as exc:
+    except (LLMUnavailable, LLMInvalidResponse) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

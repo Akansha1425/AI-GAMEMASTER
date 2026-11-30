@@ -22,6 +22,7 @@ pricing:
 starting:
   room: cellar
   health: 10
+  max_health: 10
   coins: 5
   inventory_capacity: 5
 
@@ -96,8 +97,8 @@ rooms:
     name: Library
     description: >-
       Shelf upon shelf of water-stained books. A locked logbook rests on a
-      reading desk while lens cloth waits in a drawer. A narrow stair continues
-      upward toward the lantern room.
+      reading desk while lens cloth waits in a drawer. A small silver key lies
+      beside the cloth. A narrow stair continues upward toward the lantern room.
     exits:
       down:
         to: great_hall
@@ -171,9 +172,9 @@ items:
     consumable: false
     location: cellar
     base_price: 1
-    aliases: [hinge, rusted hinge, old hinge]
+    aliases: [hinge, rusted hinge, old hinge, metallic glint, metallic object]
     description: "A loose iron hinge, more rust than metal."
-    look_text: "Elin might pay a coin for this, if she is feeling generous."
+    look_text: "The metallic glint is a loose iron hinge. Elin might pay a coin for it, if she is feeling generous."
 
   matchbook:
     name: Matchbook
@@ -275,6 +276,7 @@ items:
 npcs:
   merchant_elin:
     name: Elin the Merchant
+    aliases: [elin, elin the merchant, merchant, shopkeeper, seller]
     room: merchant_shop
     personality: "Cheerful, precise, and firmly opposed to discounts."
     greeting: "Welcome. Prices are on the slate; haggling is not on the menu."
@@ -287,6 +289,79 @@ npcs:
 # Scenery is inspectable through the existing `look` action. It is never a
 # portable inventory item, so the 12-item world contract is unchanged.
 features:
+  cellar_crate:
+    name: Old Cellar Crate
+    room: cellar
+    kind: scenery
+    aliases: [crate, old crate, wooden crate, metallic glint, metallic object, object near the crate, glint near the crate]
+    look_text: "The old crate is splintered and empty. The dull metallic glint beside it is a loose Rusted Hinge."
+
+  kitchen_hearth:
+    name: Cold Kitchen Hearth
+    room: kitchen
+    kind: scenery
+    aliases: [hearth, cold hearth, fireplace, cold fireplace, chimney]
+    look_text: "The hearth is cold and swept clean. A few grey ashes are the only trace of old fires."
+
+  garden_gate:
+    name: Iron Garden Gate
+    room: garden
+    kind: door
+    linked_door: door_tower
+    aliases: [iron gate, gate, tower gate, garden gate]
+    look_text: "The iron gate is the only way east toward the tower."
+    look_text_when_locked: "The gate is locked; the brass tower key should fit."
+    look_text_when_unlocked: "The gate stands open, its lock holding the spent brass key."
+
+  reading_desk:
+    name: Reading Desk
+    room: library
+    kind: scenery
+    aliases: [reading desk, desk, writing desk]
+    look_text: "The reading desk holds the locked logbook. In the drawer beside it you see lens cloth and a small silver key."
+
+  locked_logbook:
+    name: Locked Logbook
+    room: library
+    kind: scenery
+    aliases: [locked logbook, logbook, ledger, book]
+    look_text: "The logbook is locked. Its tiny keyhole looks like the one in the atlas drawing."
+
+  cellar_stairs:
+    name: Cellar Staircase
+    room: cellar
+    kind: scenery
+    aliases: [staircase, narrow staircase, cellar stairs, stairs up, upward stairs]
+    look_text: "The narrow staircase climbs north to the kitchen."
+
+  kitchen_stairs:
+    name: Kitchen Stairs
+    room: kitchen
+    kind: scenery
+    aliases: [cellar stairs, stairs down, kitchen staircase, staircase]
+    look_text: "The kitchen stairs descend back to the cellar."
+
+  great_hall_stair:
+    name: Library Stair
+    room: great_hall
+    kind: scenery
+    aliases: [library stair, library stairs, upward stair, stair to library]
+    look_text: "The stair in the hall climbs up to the library."
+
+  library_stair:
+    name: Lantern Stair
+    room: library
+    kind: scenery
+    aliases: [narrow stair, stair, stairs, upward stair, lantern stair]
+    look_text: "The narrow stair continues upward to the lantern-room hatch."
+
+  tower_stairs:
+    name: Tower Stairs
+    room: tower
+    kind: scenery
+    aliases: [tower stairs, unlit stairs, stairs, tower staircase]
+    look_text: "The tower stairs lead west to the garden. Without the lamp they are treacherous."
+
   rosebush:
     name: Weathered Rosebush
     room: garden
@@ -304,6 +379,7 @@ features:
     discovery_flag: lens_found
     discovery_message: "You part the rosebush and find the Beacon Lens wrapped in protective cloth."
     discovered_look_text: "The rosebush has been searched; only broken thorns remain."
+
   elins_slate:
     name: Elin's price slate
     room: merchant_shop
@@ -315,6 +391,9 @@ item_interactions:
   oil_lamp:
     requires:
       inventory: [matchbook]
+      flags_false:
+        lamp_lit: true
+    repeat_message: "The oil lamp is already burning steadily."
     sets_flags:
       lamp_lit: true
     message: "You strike a match from the matchbook and the oil lamp catches with a warm, steady flame."
@@ -325,6 +404,9 @@ item_interactions:
   lens_cloth:
     requires:
       inventory: [beacon_lens]
+      flags_false:
+        lens_clean: true
+    repeat_message: "The beacon lens is already clean and bright."
     sets_flags:
       lens_clean: true
     message: "You polish the beacon lens until the garden light moves through it cleanly."
@@ -354,6 +436,10 @@ item_interactions:
     message: "The bellboom crashes overhead. You clap your hands over your ears and feel weaker."
 
   dusty_atlas:
+    requires:
+      flags_false:
+        atlas_read: true
+    repeat_message: "You have already read the atlas notes."
     sets_flags:
       atlas_read: true
     message: "You trace the atlas notes: a sold key for the garden gate, a small key for the lantern hatch."

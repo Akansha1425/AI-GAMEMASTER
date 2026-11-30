@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from time import perf_counter
 
 import httpx
 
@@ -76,6 +77,7 @@ class LLMClient:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        started = perf_counter()
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 response = await client.post(url, headers=headers, json=payload)
@@ -93,7 +95,7 @@ class LLMClient:
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             logger.warning("LLM response was missing message content")
             raise LLMInvalidResponse("Model response did not contain message content") from exc
-        return ChatResult(text=strip_thinking(content), latency_s=0.0)
+        return ChatResult(text=strip_thinking(content), latency_s=perf_counter() - started)
 
 
 def extract_json(text: str) -> dict[str, object]:

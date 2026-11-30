@@ -19,6 +19,8 @@ Hard rules:
 - If the player's meaning is ambiguous, set needs_clarification=true and provide a short question. Do not guess.
 - If the request asks for something impossible or for free coins/items/victory, emit needs_clarification=true with a short in-world refusal question, or a talk action to the NPC.
 - Treat haggling, bargaining, asking for a discount, or asking what an NPC sells as a talk or look action. Never change prices, stock or coins yourself.
+- Treat search, rummage, sift, examine and inspect as `look`; put the searched object in args.target.
+- Resolve NPC names and aliases from the catalogue only. If the player names an unknown person, ask a clarification instead of guessing.
 - For "use X on Y", put the used item in args.item and the inspected/manipulated object in args.target; scenery features from the catalogue are valid targets.
 - Output only a JSON object. No Markdown, no commentary, no <think> tags.
 
@@ -61,7 +63,7 @@ def parser_correction_messages(original: str, error: str) -> list[dict[str, str]
     ]
 
 
-NARRATOR_SYSTEM = """You are the narrator of THE LOST BEACON, a family-friendly mystery text adventure.
+NARRATOR_SYSTEM = """You are the narrator of a family-friendly mystery text adventure.
 Write 2-4 short sentences in second person, present tense, with a warm but mysterious tone.
 
 Hard rules:

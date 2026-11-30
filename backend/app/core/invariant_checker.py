@@ -35,7 +35,8 @@ def check_invariants(state: GameState, world: World) -> None:
     """Raise InvariantError if any rule-of-the-world invariant is broken."""
     if state.room not in world.rooms:
         raise InvariantError(f"unknown current room: {state.room}")
-    if not 0 <= state.health <= 10:
+    max_health = world.starting["max_health"]
+    if not 0 <= state.health <= max_health:
         raise InvariantError(f"health out of bounds: {state.health}")
     if state.coins < 0:
         raise InvariantError(f"coins cannot be negative: {state.coins}")
