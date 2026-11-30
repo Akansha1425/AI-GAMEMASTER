@@ -17,8 +17,8 @@ global invariants, and persisted in SQLite.
 | AI | Ollama OpenAI-compatible client, strict JSON parser, narrator, deterministic `MOCK_LLM=1` path |
 | Rules | `world.yaml` + `RULES.md`; 8 rooms, 12 items, 2 locked doors, 1 shopkeeper, 8 action types |
 | Frontend | React 19 + Vite + TypeScript + Tailwind + Lucide, built and served by FastAPI |
-| Tests | 115 pytest tests covering engine, parser, API, persistence, security and invariants |
-| Evaluation | 60 sample turns, 23 custom turns, 23-command winning walkthrough, real `eval_results.json` |
+| Tests | 132 pytest tests covering engine, parser, API, persistence, security, regressions and invariants |
+| Evaluation | 60 sample turns, 23 custom turns, 24-command winning walkthrough, real `eval_results.json` |
 | Delivery | Git history, Makefile, Docker files, `.env.example`, and a reproducible ZIP script |
 
 No game starter kit was supplied with the assessment. `world.yaml`, `RULES.md`, all
@@ -193,7 +193,8 @@ Player text (untrusted)
 Important properties:
 
 - The LLM never writes state, coins, health, flags or inventory directly.
-- Parser output is schema-validated; unknown actions are retried once then rejected.
+- Parser output is schema-validated; unknown actions and extra state-changing fields
+  (`coins`, `room`, `set_flags`, `price`, `set_stock`, `status`, …) are rejected before execution.
 - The executor works on a deep copy; a failed invariant rolls the action back.
 - State is saved only after parsing, validation, execution and narration all succeed.
 - Finished games are immutable.
@@ -203,17 +204,22 @@ Important properties:
 ### World facts
 
 All world facts live in `world.yaml` and are validated on load: room count, item
-count, reciprocal locked doors, declared flags, portability, prices and starting
-values. `RULES.md` is the human-readable companion. The Python engine contains no
+count, reciprocal locked doors, declared flags, portability, prices, stock
+quantities, scenery features, hidden-item consistency and starting values.
+`RULES.md` is the human-readable companion. The Python engine contains no
 hardcoded room names, item placements or prices.
 
 ### Security boundary
 
 The mock parser rejects direct injection phrases such as “ignore previous
-instructions”, “set my health” and “teleport”. The LLM parser is constrained by a
-strict JSON schema and the same eight action types. Regardless of parser behaviour,
-the deterministic engine rejects out-of-world items, impossible movement,
-unaffordable trades and state-changing prompt injection. Tests cover these cases.
+instructions”, “set my coins”, “unlock every door” and “teleport north”. The LLM
+parser is constrained by a strict JSON schema and the same eight action types;
+unknown keys in `args` are rejected rather than ignored. Regardless of parser
+behaviour, the deterministic engine rejects out-of-world items, hidden objects,
+wrong-room targets, impossible movement, unaffordable trades, empty stock and
+state-changing prompt injection. Tests compare the complete persisted state before
+and after malicious input, including malformed model payloads that try to set
+coins, flags, stock, inventory, doors or victory.
 
 ---
 
@@ -232,7 +238,7 @@ backend/
     persistence/            SQLAlchemy engine, repository, session/snapshot tables
     config.py               environment settings
     main.py                 FastAPI app factory and static UI mount
-  tests/                    115 pytest cases
+  tests/                    132 pytest cases
 frontend/
   src/
     api.ts                  typed API client
@@ -243,7 +249,7 @@ frontend/
 eval/
   sample_sessions.jsonl     5 sessions × 12 turns
   custom_sessions.jsonl     6 edge-case sessions × 23 turns
-  walkthrough.txt           23-command winning route
+  walkthrough.txt           24-command winning route
   run_eval.py               evaluator
   metrics.py                accuracy, invariant and latency helpers
 eval_results.json           measured results from the final run
@@ -266,13 +272,13 @@ Measured on the final code in mock mode (Windows 11, Intel i7-1185G7):
 
 | Metric | Result |
 |---|---:|
-| pytest | **115 passed** |
+| pytest | **132 passed** |
 | Sample action accuracy (60 turns) | **1.000** |
 | Sample state match | **1.000** |
 | Rule violations (83 evaluated turns) | **0** |
 | Winning walkthrough | **won** |
-| Latency p50 / p90 | **9.00 ms / 10.18 ms** |
-| Latency early / late avg (first/last 10) | **9.65 ms / 8.41 ms** |
+| Latency p50 / p90 | **8.64 ms / 10.28 ms** |
+| Latency early / late avg (first/last 10) | **10.67 ms / 7.57 ms** |
 
 Latency is the measured wall-clock time of `GameService.process_turn`; it is not an
 estimate. Full per-turn evidence is in `eval_results.json`. `eval/README.md`
@@ -289,8 +295,12 @@ model. At verification time Ollama had no models installed, so LLM-mode metrics 
 - Lose: health reaches 0.
 - Two locked doors: Garden ↔ Tower (Brass Tower Key) and Library ↔ Lantern Room
   (Lantern Key). Both keys are consumed; doors stay open.
+- The Beacon Lens starts hidden in the Garden rosebush. `look at the rosebush` or
+  `search the rosebush` reveals it; it cannot be taken before discovery.
 - Dark tower entry costs 2 health unless `lamp_lit`; the brass bell costs 1 health.
-- Elin sells the tower key for 4 coins and buys items back at floor(price × 0.5).
+- Elin sells one tower key for 4 coins and buys items back at floor(price × 0.5).
+  `look`, `look at the shop` and `talk to Elin` show the live price/availability slate.
+  Haggling is dialogue; prices and stock never change from conversation.
 
 A complete winning route is in `eval/walkthrough.txt`.
 
@@ -307,6 +317,8 @@ Copy `.env.example` to `.env`. Key settings:
 | `MOCK_LLM` | `0` | `1` enables fully deterministic play without a model |
 | `LLM_TIMEOUT` | `25` | Per-request timeout seconds |
 | `LLM_TEMPERATURE` | `0.1` | Low variance for structured output |
+| `PARSER_MAX_TOKENS` | `700` | Max tokens for the strict parser response |
+| `NARRATOR_MAX_TOKENS` | `500` | Max tokens for narration |
 | `DATABASE_PATH` | `data/game.db` | SQLite file |
 | `WORLD_FILE` | `world.yaml` | Authoritative world config |
 | `MAX_ACTIONS_PER_TURN` | `8` | Hard cap on one turn |

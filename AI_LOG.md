@@ -159,6 +159,131 @@ changed the UI to use it on startup.
 
 **Verification:** Browser reload shows zero console errors and correct API requests.
 
+## Second pass — confirmed defect audit
+
+An independent read-only review found six reported defects plus several adjacent
+edge cases. Each was reproduced before changing code and covered with a regression
+test afterward.
+
+### 13. Hidden Beacon Lens was unreachable
+
+**Symptom:** The Garden listed the lens, but `look`, `search` and `take` could not find
+it. The walkthrough could not be completed.
+
+**Cause:** The world had no discovery concept; `room_items` alone decided presence.
+
+**Fix:** Added validated `features` scenery, `beacon_lens.hidden_in: rosebush`, the
+`lens_found` flag, and discovery through the existing `look`/`search` action.
+`World.item_visible()` now gates both parser visibility and rule-engine `take`.
+
+**Verification:** `search the rosebush` reveals the lens, `take the bright object`
+succeeds, and taking it before discovery is rejected. Included in the winning
+walkthrough.
+
+### 14. Library described an atlas that was in the Great Hall
+
+**Symptom:** Library prose promised an atlas, but `look at the atlas` there was
+inconsistent with world data.
+
+**Cause:** Descriptive text and `dusty_atlas.location` had drifted apart.
+
+**Fix:** Corrected the Library description; kept `dusty_atlas.location: great_hall`.
+`take` now checks location before portability so the fixed atlas gets the correct
+"not here" / "fixed in place" reason in the right room.
+
+**Verification:** Regression test checks both rooms and both commands.
+
+### 15. Shop slate and stock were not discoverable
+
+**Symptom:** Prices were invisible until a failed purchase; a second buy with
+sufficient coins was rejected only by an internal rollback.
+
+**Cause:** `NpcDef.stock` conflated catalogue prices with quantities, and no generic
+command rendered the slate.
+
+**Fix:** Added `stock_quantities`, early `state.stock[item] > 0` validation, and a
+world-driven slate in generic `look`, `look at the shop`, `look at Elin` and `talk`.
+`buy` now validates the exact item, price, capacity and remaining stock visibly.
+
+**Verification:** Slate shows "4 coins (1 available), buyback 2"; second purchase says
+"not in stock"; coins and inventory remain unchanged after rejection.
+
+### 16. Bargaining was not represented as dialogue
+
+**Symptom:** `Can you give me a 50% discount? I am a poor traveller.` did not reliably
+produce Elin's policy, while other "give me" requests were treated as item grants.
+
+**Cause:** Dialogue classification only matched a few explicit verbs.
+
+**Fix:** Added a dialogue regex covering bargain/haggle/discount/price queries and
+kept impossible requests as `talk`, never `trade`. The LLM prompt states that prices,
+stock and coins are never model-controlled.
+
+**Verification:** The exact sentence parses as `talk`, returns "No discounts…" plus the
+slate, and leaves the complete state unchanged.
+
+### 17. `use` targets were unchecked and ordered incorrectly
+
+**Symptom:** `use.args.target` was not part of the schema, and a wrong-room crystal
+could report missing inventory/flags before the room error.
+
+**Cause:** No target validation path existed; `requires["room"]` was evaluated last.
+
+**Fix:** Added optional `target` to action args and schema, validated target room and
+visibility first, and moved the room requirement to the front. Unknown extra args are
+now rejected instead of silently ignored.
+
+**Verification:** Wrong-room `use oil_lamp on rosebush` and `use beacon_crystal`
+in the Great Hall are rejected with "not here" / "Lantern Room" without mutating state.
+
+### 18. `look <direction>` could raise `UnboundLocalError`
+
+**Symptom:** Inspecting an exit name referenced `exit_def` before assignment.
+
+**Cause:** The non-item branch did not handle exits after adding feature/NPC look targets.
+
+**Fix:** Resolve exits explicitly and render "<Room> lies <direction>." Unknown targets
+now yield a harmless in-world message.
+
+**Verification:** Direct `look {target: "up"}` in the Cellar returns "Kitchen lies up"
+and leaves the room unchanged.
+
+### 19. UI could keep a stale state after a failed request
+
+**Symptom:** A network error after the backend had processed a turn left the optimistic
+UI view in place.
+
+**Cause:** The error branch only appended an error message.
+
+**Fix:** `useGame.ts` now re-reads `GET /api/session` on request failure and updates
+state when the backend is reachable.
+
+**Verification:** Browser check showed correct rejected-action feedback and state.
+
+### 20. Adversarial coverage was too narrow
+
+**Symptom:** Existing injection tests compared mostly public state fields and did not
+exercise malformed LLM argument payloads.
+
+**Cause:** The schema tolerated unknown `args` keys, and tests did not snapshot internal
+ledgers, doors or stock.
+
+**Fix:** Reject unknown args explicitly; add parametrized fake-LLM payload tests that
+attempt to set coins, room, flags, price, stock, inventory and status; compare the full
+`GameState.model_dump()` before and after. Added direct wrong-door/forced-win tests.
+
+**Verification:** Full suite is **132 passed**. The API smoke walkthrough reaches
+`won`, `npm run build` succeeds, and browser verification found no console errors.
+
+### 21. Documentation/config drift
+
+**Symptom:** `.env.example` advertised a single `LLM_MAX_TOKENS` that the app had split
+into parser and narrator budgets.
+
+**Fix:** Updated `.env.example` and README with `PARSER_MAX_TOKENS` and
+`NARRATOR_MAX_TOKENS`. Updated all assessment counts and metrics after re-running the
+evaluator.
+
 ## What was *not* claimed
 
 - No real Qwen output was benchmarked because no Ollama model was available locally.

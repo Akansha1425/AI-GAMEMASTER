@@ -133,3 +133,59 @@ Docker uses Linux Node and still works; the override is portable.
 
 **Consequence:** `python -m uvicorn backend.app.main:app` serves the UI immediately
 from the archive; the archive stays well under 25 MB.
+
+## ADR-013 — Hidden discovery uses features, not a ninth action
+
+**Context:** The Beacon Lens was listed as being in the Garden, but no command could
+find it. Adding a `search` action would have broken the eight-action constraint.
+
+**Decision:** Add non-portable `features` scenery metadata to `world.yaml`. A feature
+may declare `discovers_item`, `discovery_flag` and messages. `search|rummage|sift
+<target>` is parsed as the existing `look {target}`; the executor sets the flag and
+reveals the hidden item exactly once.
+
+**Consequence:** Hidden-object discovery is testable and world-driven. `take` checks
+`World.item_visible()`, so an unrevealed lens is "not here". No API or action-count
+change was needed.
+
+## ADR-014 — Prices and quantities are separate world facts
+
+**Context:** A trade audit showed that `NpcDef.stock` was being used as both a price
+catalogue and a quantity ledger. With enough coins, a second purchase could pass
+validation while conservation silently rolled it back.
+
+**Decision:** Keep prices in `NpcDef.stock`, require explicit `stock_quantities` in
+`world.yaml`, and validate `state.stock[item] > 0` before every buy. Sold-back portable
+items enter `state.stock` as a conservation ledger but are not sale catalog items.
+
+**Consequence:** "Not in stock" is now a precise, early rejection rather than an
+opaque invariant rollback. Shop displays are generated from the same world facts, so
+price, availability and buyback value cannot drift from the engine.
+
+## ADR-015 — Targets are room-scoped and prerequisites are ordered
+
+**Context:** `use <item> on <target>` had no schema field, and interaction prerequisites
+were checked before the room requirement, producing misleading errors. `look <exit>`
+also referenced an undefined variable.
+
+**Decision:** Add optional `use.args.target`; validate feature/NPC/item targets against
+the current room *before* inventory, flags or health requirements. Reject unknown
+argument keys in parser payloads. Treat bargaining, discount requests and shop queries
+as `talk`/`look` actions that expose Elin's fixed policy and slate.
+
+**Consequence:** Wrong-room commands fail with "not here" and never mutate state.
+Conversation can reveal prices but cannot change them. The turn inspector shows the
+actual target that was validated and executed.
+
+## ADR-016 — Adversarial tests compare the complete state
+
+**Context:** Checking only `StateView` fields could miss corruption of internal
+room placement, stock, doors or ledgers.
+
+**Decision:** Regression tests snapshot `GameState.model_dump()` before malicious
+player input and malformed LLM payloads, then assert equality afterward. Additional
+direct-action tests attempt wrong-door key use, forced victory and out-of-room trade.
+
+**Consequence:** The claim "the LLM cannot alter state, prices, stock, inventory,
+doors, flags or victory" is backed by tests over the authoritative persisted state,
+not only by the public contract.

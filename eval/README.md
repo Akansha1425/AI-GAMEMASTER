@@ -11,7 +11,7 @@ this submission.
 |---|---|
 | `sample_sessions.jsonl` | Five scripted sessions, 12 turns each (60 turns), used for headline metrics. |
 | `custom_sessions.jsonl` | Six additional edge-case sessions (23 turns). |
-| `walkthrough.txt` | Complete 23-command winning walkthrough, executed as real turns. |
+| `walkthrough.txt` | Complete 24-command winning walkthrough, executed as real turns (includes rosebush discovery). |
 | `run_eval.py` | Runs every session through `GameService`, records cases and writes `eval_results.json`. |
 | `metrics.py` | Pure functions for accuracy, invariant-violation counting and latency percentiles. |
 
