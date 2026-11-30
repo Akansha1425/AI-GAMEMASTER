@@ -17,9 +17,9 @@ global invariants, and persisted in SQLite.
 | AI | Ollama OpenAI-compatible client, strict JSON parser, narrator, deterministic `MOCK_LLM=1` path |
 | Rules | `world.yaml` + `RULES.md`; 8 rooms, 12 items, 2 locked doors, 1 shopkeeper, 8 action types |
 | Frontend | React 19 + Vite + TypeScript + Tailwind + Lucide, built and served by FastAPI |
-| Tests | 132 pytest tests covering engine, parser, API, persistence, security, regressions and invariants; 7 Vitest tests for command-history navigation |
-| Evaluation | 60 sample turns, 23 custom turns, 24-command winning walkthrough, real `eval_results.json` |
-| Delivery | Git history, Makefile, Docker files, `.env.example`, and a reproducible ZIP script |
+| Tests | 148 pytest tests covering engine, parser, API, persistence, security, regressions and invariants; 17 Vitest tests across 4 files |
+| Evaluation | 60 sample turns, 68 custom turns, 24-command winning walkthrough, measured mock `eval_results.json` |
+| Delivery | Git history, Makefile, Docker files, `.env.example`, browser evidence, demo script, and a reproducible ZIP script |
 
 No game starter kit was supplied with the assessment. `world.yaml`, `RULES.md`, all
 evaluation sessions and the UI were created for this submission. This is stated
@@ -141,17 +141,36 @@ Response:
     "mode": "mock",
     "model": "mock-parser",
     "turn": 1,
-    "parsed_actions": [],
-    "action_results": [],
+    "input": "take the oil lamp and go up",
+    "raw_parser_response": null,
+    "parsed_actions": [
+      {"type": "take", "args": {"item": "oil_lamp"}},
+      {"type": "move", "args": {"direction": "up"}}
+    ],
+    "action_results": [
+      {"type": "take", "args": {"item": "oil_lamp"}, "valid": true, "reason": null},
+      {"type": "move", "args": {"direction": "up"}, "valid": true, "reason": null}
+    ],
+    "engine_results": [
+      {"kind": "take", "message": "You take the Oil Lamp.", "details": {}},
+      {"kind": "move", "message": "You go up.", "details": {}}
+    ],
     "parser_latency_s": 0.0012,
-    "engine_latency_s": 0.0004
+    "engine_latency_s": 0.0004,
+    "model_latency_s": 0.0,
+    "parser_error": null,
+    "needs_clarification": false,
+    "narration": "You take the Oil Lamp. You go up.",
+    "ended": false
   }
 }
 ```
 
-`debug` is additive; strict clients may ignore it. The UI uses it for its turn
-inspector. Additional endpoints: `GET /api/world`, `GET /api/session`,
-`POST /api/save` and `POST /api/load`.
+`debug` is additive; strict clients may ignore it. Every turn branch — accepted,
+clarification, rejection and already-ended — returns this same complete shape.
+It contains no API keys or secrets. The UI uses it for its turn inspector.
+Additional endpoints: `GET /api/world`, `GET /api/session`, `POST /api/save`
+and `POST /api/load`.
 
 ### Example with `curl`
 
@@ -238,7 +257,7 @@ backend/
     persistence/            SQLAlchemy engine, repository, session/snapshot tables
     config.py               environment settings
     main.py                 FastAPI app factory and static UI mount
-  tests/                    132 pytest cases
+  tests/                    148 pytest cases
 frontend/
   src/
     api.ts                  typed API client
@@ -248,11 +267,13 @@ frontend/
   dist/                     compiled UI (built artifact, included in ZIP)
 eval/
   sample_sessions.jsonl     5 sessions × 12 turns
-  custom_sessions.jsonl     6 edge-case sessions × 23 turns
+  custom_sessions.jsonl     6 edge-case sessions × 68 turns
   walkthrough.txt           24-command winning route
   run_eval.py               evaluator
   metrics.py                accuracy, invariant and latency helpers
 eval_results.json           measured results from the final run
+evidence/                   browser screenshots from the laptop-resolution UI check
+DEMO_SCRIPT.md              manual walkthrough and verification script
 scripts/make_zip.py         reproducible packaging script
 ```
 
@@ -269,24 +290,43 @@ cd frontend && npm test && cd ..
 python eval/run_eval.py
 ```
 
-Measured on the final code in mock mode (Windows 11, Intel i7-1185G7):
+Actual command output from the final code in mock mode (Windows 11, Intel i7-1185G7):
+
+```text
+python -m pytest backend/tests -q
+148 passed, 1 warning in 13.51s
+
+cd frontend && npm test
+Test Files  4 passed (4)
+Tests       17 passed (17)
+Duration    5.17s
+
+python eval/run_eval.py
+Evaluated 60 sample turns and 68 custom turns
+action_accuracy=1.000 state_match=1.000
+rule_violations=0 walkthrough_won=True
+latency_s={'p50': 0.008963, 'p90': 0.010342, 'early_avg': 0.008948, 'late_avg': 0.008236}
+```
 
 | Metric | Result |
 |---|---:|
-| pytest | **132 passed** |
-| Vitest | **7 passed** |
 | Sample action accuracy (60 turns) | **1.000** |
-| Sample state match | **1.000** |
-| Rule violations (83 evaluated turns) | **0** |
+| Sample state match (53 turns with `expected_state`) | **1.000** |
+| Rule violations (128 evaluated turns) | **0** |
+| Custom edge-case turns | **68**, 0 invariant failures |
 | Winning walkthrough | **won** |
-| Latency p50 / p90 | **8.64 ms / 10.28 ms** |
-| Latency early / late avg (first/last 10) | **10.67 ms / 7.57 ms** |
+| Mock latency p50 / p90 | **8.96 ms / 10.34 ms** |
+| Mock latency early / late avg (first/last 10) | **8.95 ms / 8.24 ms** |
 
-Latency is the measured wall-clock time of `GameService.process_turn`; it is not an
-estimate. Full per-turn evidence is in `eval_results.json`. `eval/README.md`
-explains the methodology and how to run with `EVAL_USE_LLM=1` against a pulled local
-model. At verification time Ollama had no models installed, so LLM-mode metrics are
-**not** claimed.
+The exact Makefile prerequisite commands were also run directly (without `make`):
+`python -m pip install -r requirements.txt`, `cd frontend && npm install`, and
+`cd frontend && npm run build`. `npm audit` reports **0 vulnerabilities** after the
+Vitest upgrade. Latency is the measured wall-clock time of
+`GameService.process_turn`; it is **mock pipeline latency, not real LLM latency**.
+Full per-turn evidence is in
+`eval_results.json`. `eval/README.md` explains the methodology and how to run with
+`EVAL_USE_LLM=1` against a pulled local model. At verification time Ollama had no
+models installed, so LLM-mode metrics are **not** claimed.
 
 ---
 
@@ -316,13 +356,17 @@ Copy `.env.example` to `.env`. Key settings:
 |---|---|---|
 | `LLM_BASE_URL` | `http://localhost:11434/v1` | Ollama-compatible endpoint |
 | `LLM_MODEL` | `qwen3:4b` | Local model name |
+| `LLM_API_KEY` | `none` | Placeholder for the local endpoint; do not put real secrets in the repo |
 | `MOCK_LLM` | `0` | `1` enables fully deterministic play without a model |
+| `EVAL_USE_LLM` | unset | `1` makes evaluation use the configured local model instead of mock |
 | `LLM_TIMEOUT` | `25` | Per-request timeout seconds |
 | `LLM_TEMPERATURE` | `0.1` | Low variance for structured output |
 | `PARSER_MAX_TOKENS` | `700` | Max tokens for the strict parser response |
 | `NARRATOR_MAX_TOKENS` | `500` | Max tokens for narration |
+| `LLM_RETRIES` | `1` | Retry count for local model requests |
 | `DATABASE_PATH` | `data/game.db` | SQLite file |
 | `WORLD_FILE` | `world.yaml` | Authoritative world config |
+| `MAX_PLAYER_INPUT_CHARS` | `500` | Request-body input limit |
 | `MAX_ACTIONS_PER_TURN` | `8` | Hard cap on one turn |
 
 ---
@@ -333,13 +377,32 @@ Copy `.env.example` to `.env`. Key settings:
 python scripts/make_zip.py
 ```
 
-The script writes `ai-master-submission.zip` in the project root, includes the Git
-repository and built frontend, excludes runtime databases/logs and `node_modules`,
-and fails if the archive would exceed 25 MB.
+The script writes `ai-master-submission.zip.tmp` first, verifies its CRC, size,
+required entries, required directories and forbidden entries, and only then replaces
+`ai-master-submission.zip`. It includes the Git repository and built frontend,
+excludes runtime databases/logs and `node_modules`, and fails above 25 MB.
 
 ---
 
-## 10. Honest constraints
+## 10. Browser verification and demo
+
+The built UI was checked in Chrome at a 912 × 670 CSS-pixel laptop viewport
+(device pixel ratio 1.25). Verified flows: startup/session restore, New Game, Save,
+Load including the expected "no save" error, Enter submission, loading indicator,
+command history with Up/Down, suggestion chips, story chronology, invalid-input
+error alert, clarification, rejected action with authoritative state, accepted multi-
+action turn, Turn Inspector, win and loss screens, panel toggles, and no horizontal
+document overflow. Screenshots and a network/console record are in `evidence/`
+(`browser-check.md`, `turn-inspector.png`, `won.png`, `lost.png`).
+
+The two console errors observed during this run were the intentionally triggered
+`POST /api/load` 404 (no save yet) and `POST /api/turn` 400 (501-character input);
+no unexpected console errors were seen. `DEMO_SCRIPT.md` gives the exact manual
+commands and expected results.
+
+---
+
+## 11. Honest constraints
 
 - No PeopleHum starter files were provided; the world and all tests/evals are original.
 - The local machine had Ollama installed but no pulled models, so real-model output

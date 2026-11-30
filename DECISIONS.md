@@ -107,12 +107,14 @@ UI checks it on startup and only creates a game when none exists.
 **Context:** A single "accuracy" number could hide either parser mistakes or rule
 violations.
 
-**Decision:** Report action accuracy and state match for the 60-turn sample,
-invariant violations for all 83 turns, walkthrough completion, and p50/p90/early/late
-latency. Rules are checked without model involvement.
+**Decision:** Report action accuracy for the 60-turn sample, state match over the
+53 sample turns that declare `expected_state`, invariant violations for all 128
+evaluated turns (60 sample + 68 custom), walkthrough completion, and p50/p90/
+early/late latency. Rules are checked without model involvement.
 
 **Consequence:** `eval_results.json` distinguishes AI-dependent results from
-deterministic guarantees and includes per-turn evidence.
+deterministic guarantees and includes per-turn evidence. Mock latency is labelled as
+wall-clock pipeline time, never as real LLM latency.
 
 ## ADR-011 — Rollup WebAssembly override for this machine
 
@@ -189,3 +191,64 @@ direct-action tests attempt wrong-door key use, forced victory and out-of-room t
 **Consequence:** The claim "the LLM cannot alter state, prices, stock, inventory,
 doors, flags or victory" is backed by tests over the authoritative persisted state,
 not only by the public contract.
+
+## ADR-017 — Turns are serialized per session
+
+**Context:** Two concurrent `POST /api/turn` calls for one session could read the
+same pre-turn state and lose one transition.
+
+**Decision:** `GameService.process_turn()` holds an `asyncio.Lock` keyed by session ID
+around the full read → parse → execute → persist sequence. Different sessions remain
+independent.
+
+**Consequence:** Concurrent requests cannot create divergent branches or duplicate
+turn effects. A regression test drives concurrent turns and checks the final state.
+
+## ADR-018 — One complete Turn Inspector shape on every branch
+
+**Context:** Accepted, clarification, rejection and already-ended turns previously
+returned different `debug` objects, so the UI showed blank panels.
+
+**Decision:** `_debug_base()` defines one complete additive shape: mode, model, turn,
+input, raw parser response, parsed actions, action results, engine results, parser/
+engine/model timing, parser error, clarification flag, narration and ended flag. No
+credentials are included.
+
+**Consequence:** The React inspector always renders the same fields, with explicit
+empty values instead of missing keys. Strict API clients may ignore `debug`.
+
+## ADR-019 — UI history is session- and chronology-scoped
+
+**Context:** Command history and local state could leak across New Game/Load, and a
+failed New Game could leave the UI on a session that did not exist.
+
+**Decision:** `CommandInput` keys its Up/Down history by session and `chronologyKey`;
+`useGame` increments that key on New Game/Load, commits a new session ID only after
+`api.newGame` succeeds, and re-reads authoritative state after rejected/failed turns.
+
+**Consequence:** Restoring or restarting a story cannot replay another timeline's
+commands or display stale optimistic state.
+
+## ADR-020 — Verify a temporary archive before replacing the submission
+
+**Context:** A failed packaging run must not destroy the only known-good ZIP.
+
+**Decision:** `scripts/make_zip.py` builds `ai-master-submission.zip.tmp`, checks CRC,
+size, required entries/directories and forbidden entries, then atomically replaces
+`ai-master-submission.zip` only after all checks pass.
+
+**Consequence:** The previous successful archive remains intact if packaging fails;
+the final ZIP is verified before it becomes the deliverable.
+
+## ADR-021 — Fix development-toolchain advisories before submission
+
+**Context:** The final `npm install` reported three advisories in Vitest's transitive
+`@vitest/mocker` and `tinypool` packages. They affect the test runner, not shipped
+frontend code, but leaving known critical advisories in the lockfile weakens the
+submission.
+
+**Decision:** Upgrade Vitest to `^4.1.12`, refresh the lockfile with the exact
+`npm install` Makefile command, and require `npm audit` to report zero advisories.
+
+**Consequence:** Tests still pass (17/17 in 4 files), the production build is
+unchanged, and the shipped dependency graph has no reported npm advisories.

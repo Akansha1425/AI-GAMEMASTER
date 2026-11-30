@@ -284,6 +284,102 @@ into parser and narrator budgets.
 `NARRATOR_MAX_TOKENS`. Updated all assessment counts and metrics after re-running the
 evaluator.
 
+## Final audit pass
+
+The final read-only audit was completed before these edits. The following additional
+defects were reproduced, fixed incrementally, and re-tested.
+
+### 22. `inspect the matchbook` resolved to the wrong item
+
+**Symptom:** The parser returned `look {target: locked_logbook}` for the matchbook.
+
+**Cause:** The generic `look <name>` path picked a substring match before checking
+exact world item names.
+
+**Fix:** Exact item-name and alias matches now take precedence; search verbs still
+prefer scenery so hidden objects remain discoverable.
+
+**Verification:** Parser regression passes and `npm`/pytest suites stay green.
+
+### 23. Concurrent turns could use the same pre-turn state
+
+**Symptom:** Two simultaneous turns for one session could both read the same state.
+
+**Cause:** `process_turn()` had no per-session serialization.
+
+**Fix:** Added an `asyncio.Lock` keyed by session ID around the full turn pipeline.
+
+**Verification:** A concurrency regression asserts the final state reflects both turns.
+
+### 24. Turn Inspector fields disappeared on non-standard turns
+
+**Symptom:** Clarifications, rejections and already-ended games produced smaller
+`debug` objects, leaving UI panels blank.
+
+**Cause:** Each branch constructed its own partial payload.
+
+**Fix:** `_debug_base()` now supplies one complete shape on every path; the frontend
+accepts nullable `DebugPayload` and always renders explicit empty values.
+
+**Verification:** API and frontend tests cover complete debug fields; browser check
+confirmed the inspector on a rejected turn.
+
+### 25. Maximum health was duplicated in code
+
+**Symptom:** The executor and invariant checker used a hardcoded health ceiling while
+`world.yaml` declared the authoritative value.
+
+**Fix:** Health bounds now come from `world.starting["max_health"]`, which
+`GET /api/world` also exposes.
+
+**Verification:** Health/invariant tests and the browser status panel agree on 10.
+
+### 26. New Game/Load could leave stale UI chronology
+
+**Symptom:** A failed New Game could orphan the UI session, and command history or
+turn order could survive a Load.
+
+**Fix:** New Game commits its new session ID only after the API succeeds; Load and
+New Game advance `chronologyKey`; command history is scoped by session and chronology.
+
+**Verification:** Browser checks covered successful New Game, Save/Load, a missing
+save error, Up/Down history and authoritative state after rejection.
+
+### 27. Packaging could overwrite the only good ZIP
+
+**Symptom:** The packaging script wrote its output path directly.
+
+**Fix:** It now writes a `.tmp` archive, verifies CRC/size/required/forbidden entries,
+and replaces the deliverable only after verification.
+
+**Verification:** Final packaging was checked by extracting the temporary archive and
+comparing entry hashes before replacement.
+
+### 28. Vulnerable Vitest/tinypool toolchain
+
+**Symptom:** `npm install` reported 3 advisories (1 moderate, 2 critical) in the
+Vitest test toolchain.
+
+**Cause:** `vitest ^3.2.7` pulled `@vitest/mocker` and `tinypool` versions below the
+fixed releases.
+
+**Fix:** Upgraded `vitest` to `^4.1.12`. The exact `npm install` command then
+succeeded from the updated lockfile and `npm audit` reported **0 vulnerabilities**.
+
+**Verification:** Frontend tests and production build pass on Vitest 4.1.12.
+
+### Final measured state
+
+- Backend: **148 passed, 1 warning in 13.51s**.
+- Frontend: **4 test files, 17 tests passed in 5.17s**; production build succeeded.
+- Evaluation: 60 sample + 68 custom turns, `action_accuracy=1.000`,
+  `state_match=1.000`, `rule_violations=0`, `walkthrough_won=True`.
+- Mock latency: `p50=0.008963`, `p90=0.010342`, `early_avg=0.008948`,
+  `late_avg=0.008236` seconds.
+- Chrome laptop-resolution evidence: `evidence/turn-inspector.png`,
+  `evidence/won.png`, `evidence/lost.png`. Only the intentionally triggered 404
+  (missing save) and 400 (overlength input) appeared in the console.
+
 ## What was *not* claimed
 
 - No real Qwen output was benchmarked because no Ollama model was available locally.

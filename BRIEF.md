@@ -22,8 +22,9 @@ UI renders the result and exposes a turn inspector showing proposal → decision
 - Natural-language commands, multi-action turns and command history.
 - Clarifying questions for ambiguous or nonsensical input.
 - Manual save/load plus automatic local session restore.
-- Optional turn inspector showing parser latency, engine latency, raw proposal and
-  whether each action was accepted or rejected.
+- Optional turn inspector showing mode, model, turn, parser input, raw parser
+  response, parsed/validated/rejected actions and reasons, engine results,
+  narration, and parser/engine/model timing.
 
 ## World
 
@@ -51,17 +52,22 @@ Tests compare the complete persisted state, not just the six public fields.
 ## Deliverables in this folder
 
 - Working backend, frontend, world config, rules, tests, evaluation suite and results.
-- Git history with staged milestones.
+- Git history with committed milestones on `feature/final-audit-polish`.
 - Docker and Make setup.
-- Documentation: `README.md`, `BRIEF.md`, `DECISIONS.md`, `AI_LOG.md`, `eval/README.md`, `RULES.md`.
-- Final ZIP produced by `scripts/make_zip.py`.
+- Documentation: `README.md`, `BRIEF.md`, `DECISIONS.md`, `AI_LOG.md`,
+  `eval/README.md`, `RULES.md`, `DEMO_SCRIPT.md`.
+- Browser evidence in `evidence/`; final ZIP produced by `scripts/make_zip.py`.
 
 ## Verification summary
 
-- 132 pytest tests pass, including regression and full-state adversarial tests.
-- 60 sample turns: action accuracy 1.000, state match 1.000.
-- 0 invariant violations across 83 evaluated turns.
-- 24-command winning walkthrough reaches `won` (includes rosebush discovery).
+- 148 pytest tests pass, including regression and full-state adversarial tests.
+- 17 Vitest tests pass across 4 files.
+- 60 sample turns: action accuracy 1.000; state match 1.000 over 53 turns with
+  `expected_state`.
+- 68 custom turns with 0 invariant failures; 0 violations across all 128 evaluated turns.
+- 24-command winning walkthrough reaches `won` with the expected final state.
 - API smoke run reaches `won` in mock mode; production Vite build succeeds.
-- Browser-verified UI: startup, rejected-action feedback, successful turn, state update
-  and turn inspector; no console errors.
+- Chrome laptop-resolution check verified New Game/Save/Load, turns, history,
+  clarifications, rejections, inspector, win, loss and responsive layout. The only
+  console errors were the intentionally triggered 404 (no save) and 400 (501 chars).
+- Real Ollama output was not benchmarked; all reported latency is mock pipeline time.

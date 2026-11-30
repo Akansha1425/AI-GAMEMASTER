@@ -10,7 +10,7 @@ this submission.
 | File | Purpose |
 |---|---|
 | `sample_sessions.jsonl` | Five scripted sessions, 12 turns each (60 turns), used for headline metrics. |
-| `custom_sessions.jsonl` | Six additional edge-case sessions (23 turns). |
+| `custom_sessions.jsonl` | Six additional edge-case sessions (68 turns). |
 | `walkthrough.txt` | Complete 24-command winning walkthrough, executed as real turns (includes rosebush discovery). |
 | `run_eval.py` | Runs every session through `GameService`, records cases and writes `eval_results.json`. |
 | `metrics.py` | Pure functions for accuracy, invariant-violation counting and latency percentiles. |
@@ -53,7 +53,9 @@ mock numbers.
   Ordinary rejected actions are *not* counted as violations; they are correct
   engine behaviour.
 - **State match** — expected state fields compared with the persisted
-  authoritative state after each turn that declares `expected_state`.
+  authoritative state after each of the 53 sample turns that declares
+  `expected_state`. Custom cases record expected state for inspection but are not
+  included in the headline sample metric.
 - **Walkthrough completion** — the walkthrough is executed and must end in
   `won` with the configured win flag set.
 - **Latency** — wall-clock `process_turn` time. `p50`/`p90` use linear
@@ -61,8 +63,20 @@ mock numbers.
   60 sample turns.
 
 Deterministic rule-engine checks and LLM-dependent parsing are reported in
-separate `deterministic` and `parser` sections of `eval_results.json`. The
-top-level fields follow the assessment schema exactly.
+separate `deterministic`, `parser` and `custom` sections of `eval_results.json`.
+The top-level fields follow the assessment schema exactly.
+
+## Final mock run
+
+```text
+Evaluated 60 sample turns and 68 custom turns
+action_accuracy=1.000 state_match=1.000
+rule_violations=0 walkthrough_won=True
+```
+
+`latency_s.p50=0.008963`, `p90=0.010342`, `early_avg=0.008948`,
+`late_avg=0.008236`. These are wall-clock `GameService.process_turn` measurements
+in `MOCK_LLM` mode, not LLM inference latency. No real-model numbers are claimed.
 
 ## Case format
 
