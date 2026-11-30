@@ -1,0 +1,324 @@
+version: 1
+title: THE LOST BEACON
+genre: Family-friendly mystery and exploration
+tagline: "Find the light. Restore the beacon. Do not trust the dark stairs."
+
+description: >-
+  An old signal beacon has gone dark above the coastal manor. You have until
+  your strength fails to find the crystal, the lens and the lantern room.
+
+flags:
+  - lamp_lit
+  - atlas_read
+  - bell_rung
+  - lens_clean
+  - beacon_lit
+
+pricing:
+  buyback_multiplier: 0.5
+  rounding: floor
+
+starting:
+  room: cellar
+  health: 10
+  coins: 5
+  inventory_capacity: 5
+
+win:
+  room: lantern_room
+  requires:
+    flag: beacon_lit
+  message: "The beacon blazes again. The coast is safe, and the manor is no longer lost."
+
+loss:
+  health_at_most: 0
+  message: "Your strength gives out. The beacon remains dark."
+
+rooms:
+  cellar:
+    name: Cellar
+    description: >-
+      Cool stone steps lead down to a storeroom smelling of dust and lamp oil.
+      A narrow staircase climbs north. A dull metallic glint lies near an old crate.
+    exits:
+      up:
+        to: kitchen
+
+  kitchen:
+    name: Kitchen
+    description: >-
+      A warm, abandoned kitchen with a cold hearth. Copper pans hang above a
+      scarred table. The cellar stairs sit behind you; a door leads east.
+    exits:
+      down:
+        to: cellar
+      east:
+        to: great_hall
+
+  great_hall:
+    name: Great Hall
+    description: >-
+      A long hall of faded banners. Dusty windows face a walled garden to the
+      north, the merchant's stall glows east, and the library stair climbs up.
+    exits:
+      west:
+        to: kitchen
+      east:
+        to: merchant_shop
+      north:
+        to: garden
+      up:
+        to: library
+
+  merchant_shop:
+    name: Merchant Shop
+    description: >-
+      A tidy stall piled with practical curiosities. Elin the merchant greets
+      you with a practiced smile and a strict price list.
+    exits:
+      west:
+        to: great_hall
+
+  garden:
+    name: Walled Garden
+    description: >-
+      Overgrown roses climb the walls. A weathered rosebush hides something
+      bright. An iron gate leads east toward the tower; the hall lies south.
+    exits:
+      south:
+        to: great_hall
+      east:
+        to: tower
+        door: door_tower
+
+  library:
+    name: Library
+    description: >-
+      Shelf upon shelf of water-stained books. An atlas lies open on a reading
+      desk. A narrow stair continues upward toward the lantern room.
+    exits:
+      down:
+        to: great_hall
+      up:
+        to: lantern_room
+        door: door_lantern
+
+  tower:
+    name: Tower
+    description: >-
+      A circular stone room at the top of the east stair. A heavy bell hangs
+      beside a narrow pedestal. Without light, the stairs here are treacherous.
+    on_enter:
+      requires_flag: lamp_lit
+      health_delta_if_missing: -2
+      message: "You stumble on the unlit tower stairs and scrape your shin."
+    exits:
+      west:
+        to: garden
+        door: door_tower
+
+  lantern_room:
+    name: Lantern Room
+    description: >-
+      Glass panes surround an empty beacon cradle. The sea wind whistles
+      through the frame, waiting for crystal and lens to be joined.
+    exits:
+      down:
+        to: library
+        door: door_lantern
+
+doors:
+  door_tower:
+    name: iron garden gate
+    key_item: tower_key
+    consumes_key: true
+    locked_message: "The iron gate is locked. The brass tower key should fit."
+    unlock_message: "The brass key turns once and stays in the lock. The gate is open for good."
+
+  door_lantern:
+    name: lantern-room hatch
+    key_item: lantern_key
+    consumes_key: true
+    locked_message: "A small hatch bars the stair. It needs the lantern key."
+    unlock_message: "The lantern key clicks the hatch open and remains in the mechanism."
+
+items:
+  oil_lamp:
+    name: Oil Lamp
+    portable: true
+    consumable: false
+    location: cellar
+    base_price: 3
+    aliases: [lamp, oil lamp, burning lamp]
+    description: "A dented but serviceable lamp with a little oil left in it."
+    look_text: "The wick is trimmed and ready. You will need a matchbook to light it."
+
+  storm_lantern:
+    name: Storm Lantern
+    portable: true
+    consumable: false
+    location: cellar
+    base_price: 2
+    aliases: [lamp, lantern, storm lantern, empty lantern]
+    description: "A heavy decorative lantern with no fuel inside."
+    look_text: "It is beautiful, hollow, and entirely useless for light."
+
+  rusted_hinge:
+    name: Rusted Hinge
+    portable: true
+    consumable: false
+    location: cellar
+    base_price: 1
+    aliases: [hinge, rusted hinge, old hinge]
+    description: "A loose iron hinge, more rust than metal."
+    look_text: "Elin might pay a coin for this, if she is feeling generous."
+
+  matchbook:
+    name: Matchbook
+    portable: true
+    consumable: false
+    location: kitchen
+    base_price: 1
+    aliases: [matches, matchbook, match book]
+    description: "A damp-resistant matchbook from the old kitchen supply."
+    look_text: "Several dry matches remain."
+
+  herbal_salve:
+    name: Herbal Salve
+    portable: true
+    consumable: true
+    location: kitchen
+    base_price: 3
+    aliases: [salve, herbal salve, ointment]
+    description: "A small tin of sharp-smelling ointment."
+    look_text: "One application should restore a little strength."
+
+  tower_key:
+    name: Brass Tower Key
+    portable: true
+    consumable: false
+    location: stock
+    base_price: 4
+    aliases: [key, tower key, brass key, brass tower key]
+    description: "A stout brass key stamped with a tiny tower."
+    look_text: "Elin lists it at 4 coins. She will buy it back for half."
+
+  lantern_key:
+    name: Lantern Key
+    portable: true
+    consumable: false
+    location: library
+    base_price: 4
+    aliases: [key, lantern key, small key]
+    description: "A tiny silver key, warm from the desk lamp's old warmth."
+    look_text: "It looks like the hatch key mentioned in the atlas."
+
+  beacon_crystal:
+    name: Beacon Crystal
+    portable: true
+    consumable: false
+    location: tower
+    base_price: 8
+    aliases: [crystal, beacon crystal, prism]
+    description: "A palm-sized crystal that holds a faint inner glow."
+    look_text: "It was made to sit inside the beacon lens."
+
+  beacon_lens:
+    name: Beacon Lens
+    portable: true
+    consumable: false
+    location: garden
+    base_price: 6
+    aliases: [lens, beacon lens, glass lens]
+    description: "A curved glass lens wrapped in protective cloth."
+    look_text: "A little grit has clouded it. The lens cloth in the library should help."
+
+  lens_cloth:
+    name: Lens Cloth
+    portable: true
+    consumable: false
+    location: library
+    base_price: 1
+    aliases: [cloth, lens cloth, cleaning cloth]
+    description: "A square of soft chamois."
+    look_text: "Made for polishing the beacon lens."
+
+  dusty_atlas:
+    name: Dusty Atlas
+    portable: false
+    consumable: false
+    location: great_hall
+    base_price: 0
+    aliases: [atlas, dusty atlas, map book]
+    description: "A heavy atlas open to a drawing of the manor."
+    look_text: "A marginal note reads: 'Two gates, two keys. The tower key is sold, not given.'"
+
+  brass_bell:
+    name: Brass Bell
+    portable: false
+    consumable: false
+    location: tower
+    base_price: 0
+    aliases: [bell, brass bell, tower bell]
+    description: "A large bell that dominates the tower room."
+    look_text: "The rope is within reach. A cautious adventurer might leave it alone."
+
+npcs:
+  merchant_elin:
+    name: Elin the Merchant
+    room: merchant_shop
+    personality: "Cheerful, precise, and firmly opposed to discounts."
+    greeting: "Welcome. Prices are on the slate; haggling is not on the menu."
+    discount_policy: "No discounts. No gifts. Honest coin for honest goods."
+    stock:
+      tower_key: 4
+
+item_interactions:
+  oil_lamp:
+    requires:
+      inventory: [matchbook]
+    sets_flags:
+      lamp_lit: true
+    message: "You strike a match from the matchbook and the oil lamp catches with a warm, steady flame."
+
+  matchbook:
+    message: "You rattle the matchbook. The matches are dry and ready."
+
+  lens_cloth:
+    requires:
+      inventory: [beacon_lens]
+    sets_flags:
+      lens_clean: true
+    message: "You polish the beacon lens until the garden light moves through it cleanly."
+
+  beacon_crystal:
+    requires:
+      room: lantern_room
+      inventory: [beacon_lens]
+      flags_all:
+        lens_clean: true
+        lamp_lit: true
+    sets_flags:
+      beacon_lit: true
+    message: "The clean lens focuses the crystal's glow. The beacon roars back to life."
+
+  herbal_salve:
+    requires:
+      health_below: 10
+    health_delta: 3
+    consume: true
+    message: "You rub in the salve. Your strength returns, and the tin is empty."
+
+  brass_bell:
+    health_delta: -1
+    sets_flags:
+      bell_rung: true
+    message: "The bellboom crashes overhead. You clap your hands over your ears and feel weaker."
+
+  dusty_atlas:
+    sets_flags:
+      atlas_read: true
+    message: "You trace the atlas notes: a sold key for the garden gate, a small key for the lantern hatch."
+
+  storm_lantern:
+    message: "The empty lantern swings harmlessly. It gives no light at all."
