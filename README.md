@@ -17,7 +17,7 @@ global invariants, and persisted in SQLite.
 | AI | Ollama OpenAI-compatible client, strict JSON parser, narrator, deterministic `MOCK_LLM=1` path |
 | Rules | `world.yaml` + `RULES.md`; 8 rooms, 12 items, 2 locked doors, 1 shopkeeper, 8 action types |
 | Frontend | React 19 + Vite + TypeScript + Tailwind + Lucide, built and served by FastAPI |
-| Tests | 132 pytest tests covering engine, parser, API, persistence, security, regressions and invariants |
+| Tests | 132 pytest tests covering engine, parser, API, persistence, security, regressions and invariants; 7 Vitest tests for command-history navigation |
 | Evaluation | 60 sample turns, 23 custom turns, 24-command winning walkthrough, real `eval_results.json` |
 | Delivery | Git history, Makefile, Docker files, `.env.example`, and a reproducible ZIP script |
 
@@ -265,6 +265,7 @@ displays API diagnostics.
 
 ```bash
 python -m pytest backend/tests -q
+cd frontend && npm test && cd ..
 python eval/run_eval.py
 ```
 
@@ -273,6 +274,7 @@ Measured on the final code in mock mode (Windows 11, Intel i7-1185G7):
 | Metric | Result |
 |---|---:|
 | pytest | **132 passed** |
+| Vitest | **7 passed** |
 | Sample action accuracy (60 turns) | **1.000** |
 | Sample state match | **1.000** |
 | Rule violations (83 evaluated turns) | **0** |

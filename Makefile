@@ -1,4 +1,4 @@
-.PHONY: install install-frontend build run test eval package clean
+.PHONY: install install-frontend build run test test-frontend eval package clean
 
 PYTHON ?= python
 NPM ?= npm
@@ -21,10 +21,13 @@ run-mock: build
 test:
 	$(PYTHON) -m pytest backend/tests -q
 
+test-frontend:
+	cd frontend && $(NPM) test
+
 eval:
 	$(PYTHON) eval/run_eval.py
 
-package: build test eval
+package: build test test-frontend eval
 	$(PYTHON) scripts/make_zip.py
 
 clean:

@@ -40,7 +40,12 @@ export default function App() {
 
           <div className="flex min-h-[70vh] min-w-0 flex-col gap-4">
             <NarrativeLog log={game.log} busy={game.busy} />
-            <CommandInput onSend={(input) => void game.send(input)} canAct={game.canAct} status={game.status} />
+            <CommandInput
+              onSend={(input) => void game.send(input)}
+              canAct={game.canAct}
+              status={game.status}
+              sessionId={game.sessionId}
+            />
             <DebugPanel debug={game.debug} open={showDebug} />
           </div>
         </main>
