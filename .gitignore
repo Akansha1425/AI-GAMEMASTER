@@ -1,0 +1,20 @@
+# Secrets and runtime data
+.env
+data/*.db
+data/*.sqlite
+logs/*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Packaging
+*.zip
+*.pyc
+.DS_Store
