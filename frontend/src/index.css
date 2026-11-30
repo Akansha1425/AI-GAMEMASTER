@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  background: #080a0f;
+  color: #f5ecd8;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at 18% -10%, rgba(201, 164, 76, 0.12), transparent 32rem),
+    radial-gradient(circle at 90% 10%, rgba(127, 168, 138, 0.08), transparent 28rem),
+    #080a0f;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/10 bg-ink-900/80 shadow-[0_18px_60px_rgba(0,0,0,0.35)] backdrop-blur;
+  }
+
+  .eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-[0.22em] text-parchment-500;
+  }
+
+  .quiet-button {
+    @apply inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-parchment-300 transition hover:border-gold-500/40 hover:bg-white/[0.07] hover:text-parchment-100 focus:outline-none focus:ring-2 focus:ring-gold-500/40 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gold-500 px-4 py-2.5 text-sm font-semibold text-ink-950 transition hover:bg-gold-300 focus:outline-none focus:ring-2 focus:ring-gold-300/60 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+}
+
+.scroll-fine {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 164, 76, 0.3) transparent;
+}
+
+.scroll-fine::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scroll-fine::-webkit-scrollbar-thumb {
+  background: rgba(201, 164, 76, 0.25);
+  border-radius: 999px;
+}
+
+.scroll-fine::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fade-in {
+  animation: fade-in 240ms ease-out both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

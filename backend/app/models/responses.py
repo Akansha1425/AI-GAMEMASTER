@@ -14,6 +14,13 @@ class NewGameResponse(BaseModel):
     state: StateView
 
 
+class SessionLookupResponse(BaseModel):
+    """Non-erroring startup check used by the UI to restore a session."""
+
+    exists: bool
+    state: StateView | None = None
+
+
 class TurnResponse(BaseModel):
     """Required fields first; `debug` is additive and ignored by strict clients."""
 

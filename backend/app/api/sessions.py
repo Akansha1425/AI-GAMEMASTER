@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from ..core.game_service import SnapshotNotFound
 from ..core.state_manager import to_state_view
-from ..models.responses import NewGameResponse, SaveResponse
+from ..models.responses import NewGameResponse, SaveResponse, SessionLookupResponse
 from ..persistence.repository import SessionNotFound
 
 router = APIRouter(prefix="/api", tags=["sessions"])
@@ -19,6 +19,20 @@ _SLOT_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
 class SaveRequest(BaseModel):
     session_id: str = Field(pattern=_SESSION_PATTERN)
     slot: str = Field(default="manual", pattern=_SLOT_PATTERN)
+
+
+@router.get("/session", response_model=SessionLookupResponse)
+def find_session(
+    request: Request,
+    session_id: str = Query(pattern=_SESSION_PATTERN),
+) -> SessionLookupResponse:
+    """Allow the UI to restore a session without treating a first visit as an error."""
+    service = request.app.state.game_service
+    try:
+        state = service.get_state(session_id)
+    except SessionNotFound:
+        return SessionLookupResponse(exists=False)
+    return SessionLookupResponse(exists=True, state=to_state_view(state))
 
 
 @router.post("/save", response_model=SaveResponse)

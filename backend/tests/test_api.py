@@ -21,6 +21,29 @@ def test_health_exact_contract(client):
     assert response.json() == {"ok": True}
 
 
+def test_world_metadata_is_loaded_from_config(client):
+    response = client.get("/api/world")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "THE LOST BEACON"
+    assert body["rooms"]["lantern_room"]["name"] == "Lantern Room"
+    assert len(body["items"]) == 12
+
+
+def test_session_lookup_for_missing_session_is_not_an_error(client):
+    response = client.get("/api/session", params={"session_id": "brand-new"})
+    assert response.status_code == 200
+    assert response.json() == {"exists": False, "state": None}
+
+
+def test_session_lookup_returns_current_state(client):
+    client.post("/api/new", json={"session_id": "lookup1"})
+    response = client.get("/api/session", params={"session_id": "lookup1"})
+    assert response.status_code == 200
+    assert response.json()["exists"] is True
+    assert response.json()["state"]["room"] == "cellar"
+
+
 def test_new_game_contract(client):
     response = client.post("/api/new", json={"session_id": "api1"})
     assert response.status_code == 200

@@ -236,7 +236,10 @@ class MockParser:
             return Action(type="talk", args={"npc": npc_id, "text": sanitize_text(segment, 200)}), None
 
         if re.search(r"\b(look|examine|inspect|describe|check)\b", lowered):
-            target_match = re.search(r"\b(?:at|in|around)\s+(?:the\s+)?(.+)$", lowered)
+            target_match = re.search(
+                r"^(?:look|examine|inspect|describe|check)\s+(?:at\s+)?(?:the\s+)?(.+)$",
+                lowered,
+            )
             target = target_match.group(1).strip() if target_match else None
             if target and target not in {"around", "room"}:
                 item_id, question = self._resolve_item(target, visible, world)
