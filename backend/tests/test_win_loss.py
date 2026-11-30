@@ -8,7 +8,7 @@ def test_full_walkthrough_wins(service):
     commands = [
         "take the oil lamp", "up", "take the matchbook", "use the oil lamp",
         "drop the matchbook", "east", "east", "buy tower key", "west", "north",
-        "take the beacon lens", "unlock east with tower key", "east",
+        "search the rosebush", "take the beacon lens", "unlock east with tower key", "east",
         "take the beacon crystal", "west", "south", "up", "take lantern key",
         "take lens cloth", "use lens cloth", "unlock up with lantern key", "up",
         "use beacon crystal",

@@ -10,6 +10,7 @@ east
 buy tower key
 west
 north
+search the rosebush
 take the beacon lens
 unlock east with tower key
 east
