@@ -215,6 +215,8 @@ A demo video is available in the repository: [`ai game master.mp4`](ai%20game%20
 
 ---
 
-## License
+## ## Author
 
-MIT
+**Akansha Bibishan Zambare**
+
+GitHub: [@Akansha1425](https://github.com/Akansha1425)
