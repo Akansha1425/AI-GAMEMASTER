@@ -10,7 +10,7 @@ from ..config import Settings
 from ..core.world_loader import World
 from ..models.actions import Action, ParseResult
 from ..models.game_state import GameState
-from .llm_client import LLMClient, LLMInvalidResponse, extract_json
+from .llm_client import LLMClient, LLMInvalidResponse, extract_json, strip_thinking
 from .prompts import parser_correction_messages, parser_messages
 from .schemas import sanitize_text, validate_parse_payload
 
@@ -107,7 +107,7 @@ class LLMParser:
                     messages = parser_correction_messages(text, last_error)
                     continue
                 raise LLMInvalidResponse(last_error) from exc
-            result.raw_response = chat.text
+            result.raw_response = strip_thinking(chat.text)
             result.model_latency_s = chat.latency_s
             return result
         raise LLMInvalidResponse(last_error)

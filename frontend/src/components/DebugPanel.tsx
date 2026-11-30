@@ -102,7 +102,13 @@ export function DebugPanel({ debug, open }: DebugPanelProps) {
               <Clock3 size={13} /> engine {seconds(debug.engine_latency_s)}
             </div>
             <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-parchment-300">
+              <Clock3 size={13} /> narrator {seconds(debug.narrator_latency_s)}
+            </div>
+            <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-parchment-300">
               <Clock3 size={13} /> model {seconds(debug.model_latency_s)}
+            </div>
+            <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-parchment-300">
+              <Clock3 size={13} /> total {seconds(debug.total_latency_s)}
             </div>
             <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-xs text-parchment-300">
               {rejected.length} rejected

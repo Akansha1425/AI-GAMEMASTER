@@ -7,7 +7,7 @@ how each was detected, and how it was fixed. No hours or tool usage are invented
 
 - Python 3.14.2 locally; code targets Python 3.11+.
 - Node 22.13.0 / npm 10.9.4, 32-bit Windows runtime.
-- Ollama installed, but `ollama list` was empty at verification time.
+- Ollama 0.40.19 with `qwen3:4b` running via `http://localhost:11434/v1` during final real-model verification.
 - No PeopleHum starter kit was supplied; `world.yaml`, `RULES.md`, tests, eval
   sessions and frontend were authored during this task.
 
@@ -368,21 +368,61 @@ succeeded from the updated lockfile and `npm audit` reported **0 vulnerabilities
 
 **Verification:** Frontend tests and production build pass on Vitest 4.1.12.
 
+### 22. Real Qwen3 returned 503 from a 25-second read timeout
+
+**Symptom:** With `MOCK_LLM=0` and `ollama list` showing `qwen3:4b`,
+`POST /api/turn` returned 503 after about 25.6 seconds. A direct
+`/v1/chat/completions` request returned HTTP 200 after 42.0 seconds with
+`message.content == ""` and 256 generated tokens sitting in a non-standard
+`reasoning` field.
+
+**Cause:** Ollama 0.40.19 did not reliably disable Qwen3 hidden thinking through
+the OpenAI-compatible endpoint. `/no_think`, native `think: false`,
+`chat_template_kwargs.enable_thinking`, and `reasoning_effort: none` each left
+reasoning visible or consumed the whole token budget in at least one probe.
+The parser and narrator used separate calls and the original caps were 700/500
+tokens, so reasoning could exhaust a request before any final answer.
+
+**Fix:** Kept the OpenAI-compatible endpoint and the separate parser/narrator
+responsibilities. Added `/no_think` to both system prompts, sent
+`reasoning_effort: "none"`, reduced caps to 256/160, read only `message.content`,
+and made `strip_thinking()` remove `<think>...</think>`, bare `</think>` reasoning,
+unclosed thinking blocks and Markdown fences. The narrator now returns a strict
+`{"narration": "..."}` JSON object, is unwrapped deterministically, and falls
+back to engine outcome text when it invents an unlit-lamp claim. Internal
+`reasoning` fields are never logged, stored, inspected or shown to players.
+Parser/model failures remain controlled 503s before persistence.
+
+**Verification:** Five real turns (`look`, `I want to pick up the oil lamp`,
+`check my inventory`, `go up`, `unlock east with tower key`) all returned 200 in
+`mode=llm`, `model=qwen3:4b`. Parser latency was 3.0191–4.4215 s, narrator latency
+2.3704–2.9099 s, and total turn latency 5.6992–6.9600 s. All parser JSON objects
+were valid, all actions were validated by the deterministic engine, the impossible
+key use was rejected without state change, and no rule invariants were violated.
+The React Turn Inspector showed `MODE llm`, `MODEL qwen3:4b`, valid raw parser
+JSON, and separate parse/narrator/model/total timings with no console errors
+(`evidence/real-turn-inspector.png`).
+
 ### Final measured state
 
-- Backend: **148 passed, 1 warning in 13.51s**.
-- Frontend: **4 test files, 17 tests passed in 5.17s**; production build succeeded.
+- Backend: **174 passed, 1 warning in 12.53s**.
+- Frontend: **4 test files, 17 tests passed in 4.59s**; production build succeeded
+  (`index-By9J_1bF.js`, 256.13 kB).
 - Evaluation: 60 sample + 68 custom turns, `action_accuracy=1.000`,
   `state_match=1.000`, `rule_violations=0`, `walkthrough_won=True`.
-- Mock latency: `p50=0.008963`, `p90=0.010342`, `early_avg=0.008948`,
-  `late_avg=0.008236` seconds.
+- Mock latency: `p50=0.007212`, `p90=0.008128`, `early_avg=0.007518`,
+  `late_avg=0.006546` seconds. These are mock pipeline times, not LLM latency.
+- Real Qwen3 smoke latency: parser mean 3.7705 s, narrator mean 2.5922 s,
+  total mean 6.3732 s over five turns; all under the 25 s per-call timeout and
+  30 s turn expectation.
+- `npm audit`: **0 vulnerabilities**.
 - Chrome laptop-resolution evidence: `evidence/turn-inspector.png`,
   `evidence/won.png`, `evidence/lost.png`. Only the intentionally triggered 404
   (missing save) and 400 (overlength input) appeared in the console.
 
 ## What was *not* claimed
 
-- No real Qwen output was benchmarked because no Ollama model was available locally.
-- No LLM accuracy number was copied from mock results.
+- No LLM accuracy number was copied from mock results; the five real turns are a
+  smoke test, not a full accuracy evaluation.
 - No AI-generated hours were estimated.
 - No world file was represented as supplied by PeopleHum.

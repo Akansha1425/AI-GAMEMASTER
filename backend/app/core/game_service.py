@@ -89,7 +89,9 @@ class GameService:
             "engine_results": [],
             "parser_latency_s": 0.0,
             "engine_latency_s": 0.0,
+            "narrator_latency_s": 0.0,
             "model_latency_s": 0.0,
+            "total_latency_s": 0.0,
             "parser_error": None,
             "needs_clarification": False,
             "narration": "",
@@ -97,9 +99,13 @@ class GameService:
         }
 
     async def process_turn(self, session_id: str, player_input: str) -> TurnResponse:
+        started = perf_counter()
         lock = self._turn_locks.setdefault(session_id, asyncio.Lock())
         async with lock:
-            return await self._process_turn(session_id, player_input)
+            response = await self._process_turn(session_id, player_input)
+        if response.debug is not None:
+            response.debug["total_latency_s"] = round(perf_counter() - started, 4)
+        return response
 
     async def _process_turn(self, session_id: str, player_input: str) -> TurnResponse:
         before = self.repository.require(session_id)
@@ -203,6 +209,7 @@ class GameService:
 
         narrator_latency = float(getattr(self.narrator, "last_model_latency_s", 0.0))
         debug["engine_latency_s"] = round(engine_latency, 4)
+        debug["narrator_latency_s"] = round(narrator_latency, 4)
         debug["action_results"] = [result.model_dump() for result in action_results]
         debug["engine_results"] = [
             {

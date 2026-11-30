@@ -46,7 +46,9 @@ export interface DebugPayload {
   engine_results?: EngineResult[];
   parser_latency_s?: number;
   engine_latency_s?: number;
+  narrator_latency_s?: number;
   model_latency_s?: number;
+  total_latency_s?: number;
   parser_error?: string | null;
   needs_clarification?: boolean;
   narration?: string;

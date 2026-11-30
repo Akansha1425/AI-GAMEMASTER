@@ -28,14 +28,32 @@ class ChatResult:
     latency_s: float
 
 
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_LEADING_CLOSE_THINK_RE = re.compile(r"^.*?</think>\s*", re.DOTALL | re.IGNORECASE)
+_FENCED_CONTENT_RE = re.compile(r"^```(?:[a-zA-Z0-9_-]+)?\s*(.*?)\s*```$", re.DOTALL)
+
+
 def strip_thinking(text: str) -> str:
-    """Remove Qwen3 <think> sections and accidental Markdown fences."""
-    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
-    cleaned = re.sub(r"^\s*<think>.*$", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    """Return only user-safe model output.
+
+    Qwen3 sometimes emits reasoning in ``<think>...</think>`` blocks, sometimes
+    emits a stray closing ``</think>`` after reasoning without an opening tag,
+    and sometimes wraps JSON in Markdown fences. Reasoning must never reach the
+    parser, narrator, logs, Turn Inspector or player-visible output.
+    """
+    if not text:
+        return ""
+    cleaned = _THINK_BLOCK_RE.sub("", text)
+    if "</think>" in cleaned.lower():
+        cleaned = _LEADING_CLOSE_THINK_RE.sub("", cleaned, count=1)
+    # An unclosed thinking block is reasoning, not safe output. Dropping it is
+    # preferable to leaking partial chain-of-thought text.
+    if "<think>" in cleaned.lower():
+        return ""
     cleaned = cleaned.strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```[a-zA-Z]*\s*", "", cleaned)
-        cleaned = re.sub(r"\s*```$", "", cleaned)
+    fenced = _FENCED_CONTENT_RE.match(cleaned)
+    if fenced is not None:
+        cleaned = fenced.group(1).strip()
     return cleaned.strip()
 
 
@@ -74,6 +92,10 @@ class LLMClient:
             "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
             "stream": False,
+            # Ollama's OpenAI-compatible endpoint maps "none" to no thinking for
+            # Qwen3. Native `think: false` is unreliable here: reasoning either
+            # consumes the whole token budget or leaks into content.
+            "reasoning_effort": "none",
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
@@ -89,7 +111,10 @@ class LLMClient:
             raise LLMUnavailable(f"Local model returned HTTP {response.status_code}")
         try:
             body = response.json()
-            content = body["choices"][0]["message"]["content"]
+            message = body["choices"][0]["message"]
+            # Ollama may return reasoning in `reasoning`/`reasoning_content`.
+            # Read only `content`; thinking is never logged or passed onward.
+            content = message["content"]
             if not isinstance(content, str):
                 raise KeyError("content")
         except (ValueError, KeyError, IndexError, TypeError) as exc:

@@ -157,7 +157,9 @@ Response:
     ],
     "parser_latency_s": 0.0012,
     "engine_latency_s": 0.0004,
+    "narrator_latency_s": 0.0,
     "model_latency_s": 0.0,
+    "total_latency_s": 0.0018,
     "parser_error": null,
     "needs_clarification": false,
     "narration": "You take the Oil Lamp. You go up.",
@@ -294,18 +296,18 @@ Actual command output from the final code in mock mode (Windows 11, Intel i7-118
 
 ```text
 python -m pytest backend/tests -q
-148 passed, 1 warning in 13.51s
+174 passed, 1 warning in 12.53s
 
 cd frontend && npm test
 Test Files  4 passed (4)
 Tests       17 passed (17)
-Duration    5.17s
+Duration    4.59s
 
 python eval/run_eval.py
 Evaluated 60 sample turns and 68 custom turns
 action_accuracy=1.000 state_match=1.000
 rule_violations=0 walkthrough_won=True
-latency_s={'p50': 0.008963, 'p90': 0.010342, 'early_avg': 0.008948, 'late_avg': 0.008236}
+latency_s={'p50': 0.007212, 'p90': 0.008128, 'early_avg': 0.007518, 'late_avg': 0.006546}
 ```
 
 | Metric | Result |
@@ -315,18 +317,38 @@ latency_s={'p50': 0.008963, 'p90': 0.010342, 'early_avg': 0.008948, 'late_avg': 
 | Rule violations (128 evaluated turns) | **0** |
 | Custom edge-case turns | **68**, 0 invariant failures |
 | Winning walkthrough | **won** |
-| Mock latency p50 / p90 | **8.96 ms / 10.34 ms** |
-| Mock latency early / late avg (first/last 10) | **8.95 ms / 8.24 ms** |
+| Mock latency p50 / p90 | **7.21 ms / 8.13 ms** |
+| Mock latency early / late avg (first/last 10) | **7.52 ms / 6.55 ms** |
 
 The exact Makefile prerequisite commands were also run directly (without `make`):
 `python -m pip install -r requirements.txt`, `cd frontend && npm install`, and
 `cd frontend && npm run build`. `npm audit` reports **0 vulnerabilities** after the
-Vitest upgrade. Latency is the measured wall-clock time of
-`GameService.process_turn`; it is **mock pipeline latency, not real LLM latency**.
-Full per-turn evidence is in
-`eval_results.json`. `eval/README.md` explains the methodology and how to run with
-`EVAL_USE_LLM=1` against a pulled local model. At verification time Ollama had no
-models installed, so LLM-mode metrics are **not** claimed.
+Vitest upgrade. Evaluation latency is the measured wall-clock time of
+`GameService.process_turn` in `MOCK_LLM=1`; it is **mock pipeline latency, not real
+LLM latency**. Full per-turn evidence is in `eval_results.json`. `eval/README.md`
+explains the methodology and `EVAL_USE_LLM=1`.
+
+### Real model smoke test
+
+With `MOCK_LLM=0`, `qwen3:4b` pulled in Ollama 0.40.19 and the OpenAI-compatible
+endpoint at `http://localhost:11434/v1`, five real turns all returned HTTP 200:
+`look`, `I want to pick up the oil lamp`, `check my inventory`, `go up`, and the
+impossible `unlock east with tower key`. Every response had `mode=llm`,
+`model=qwen3:4b`, valid parser JSON and deterministic validated actions; the
+impossible action was rejected without state change.
+
+| Real Qwen3 metric (5 turns) | Min | Max | Mean |
+|---|---:|---:|---:|
+| Parser latency | 3.0191 s | 4.4215 s | 3.7705 s |
+| Narrator latency | 2.3704 s | 2.9099 s | 2.5922 s |
+| Total turn latency | 5.6992 s | 6.9600 s | 6.3732 s |
+
+These are real-model latency measurements from this machine, not accuracy metrics.
+The Turn Inspector showed the same mode/model and separate timings with no console
+errors (`evidence/real-turn-inspector.png`). The client sends `/no_think` prompts
+plus `reasoning_effort=none`, ignores Ollama's internal `reasoning` field, and
+sanitizes thinking/fences before anything reaches the UI. This is a smoke test, not
+a full LLM accuracy evaluation.
 
 ---
 
@@ -361,8 +383,8 @@ Copy `.env.example` to `.env`. Key settings:
 | `EVAL_USE_LLM` | unset | `1` makes evaluation use the configured local model instead of mock |
 | `LLM_TIMEOUT` | `25` | Per-request timeout seconds |
 | `LLM_TEMPERATURE` | `0.1` | Low variance for structured output |
-| `PARSER_MAX_TOKENS` | `700` | Max tokens for the strict parser response |
-| `NARRATOR_MAX_TOKENS` | `500` | Max tokens for narration |
+| `PARSER_MAX_TOKENS` | `256` | Max tokens for the strict parser response |
+| `NARRATOR_MAX_TOKENS` | `160` | Max tokens for the narrator's JSON response |
 | `LLM_RETRIES` | `1` | Retry count for local model requests |
 | `DATABASE_PATH` | `data/game.db` | SQLite file |
 | `WORLD_FILE` | `world.yaml` | Authoritative world config |
@@ -398,14 +420,15 @@ document overflow. Screenshots and a network/console record are in `evidence/`
 The two console errors observed during this run were the intentionally triggered
 `POST /api/load` 404 (no save yet) and `POST /api/turn` 400 (501-character input);
 no unexpected console errors were seen. `DEMO_SCRIPT.md` gives the exact manual
-commands and expected results.
+commands and expected results. Real-model Turn Inspector evidence is in
+`evidence/real-model-check.md` and `evidence/real-turn-inspector.png`.
 
 ---
 
 ## 11. Honest constraints
 
 - No PeopleHum starter files were provided; the world and all tests/evals are original.
-- The local machine had Ollama installed but no pulled models, so real-model output
-  was not benchmarked. Mock mode is complete and fully playable.
+- Real Qwen3 verification was a five-command smoke test on this machine, not a
+  full accuracy benchmark; results vary with Ollama version and hardware.
 - AI mistakes found during development and their fixes are recorded in `AI_LOG.md`.
 - No AI-generated usage hours or fabricated evaluation numbers are reported.

@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import re
+
 from ..config import Settings
 from ..core.action_executor import Outcome
 from ..models.game_state import GameState
-from .llm_client import LLMClient
+from .llm_client import LLMClient, LLMInvalidResponse, extract_json, strip_thinking
 from .prompts import narrator_messages
+from .schemas import sanitize_text
+
+_UNLIT_LAMP_CLAIM_RE = re.compile(
+    r"\b(?:lit|burning|burned|glowing|glow|flame|emitting light|"
+    r"casts? (?:a )?(?:warm|steady|dim) light)\b",
+    re.IGNORECASE,
+)
 
 
 class LLMNarrator:
@@ -38,15 +47,30 @@ class LLMNarrator:
                 "status": state_after.status,
             },
         )
+        self.last_model_latency_s = 0.0
         result = await self.client.chat(
             messages,
+            json_mode=True,
             max_tokens=self.settings.narrator_max_tokens,
             temperature=self.settings.llm_temperature,
         )
         self.last_model_latency_s = result.latency_s
-        if not result.text:
+        try:
+            payload = extract_json(result.text)
+            narration = payload.get("narration")
+            if not isinstance(narration, str):
+                return self._fallback(outcomes)
+            text = strip_thinking(sanitize_text(narration, 500))
+        except (LLMInvalidResponse, ValueError):
             return self._fallback(outcomes)
-        return result.text
+        if not text or self._contradicts_flags(text, state_after.flags):
+            return self._fallback(outcomes)
+        return text
+
+    @staticmethod
+    def _contradicts_flags(text: str, flags: dict[str, bool]) -> bool:
+        """Reject narration that implies a fact the engine did not produce."""
+        return not flags.get("lamp_lit", False) and bool(_UNLIT_LAMP_CLAIM_RE.search(text))
 
     @staticmethod
     def _fallback(outcomes: list[Outcome]) -> str:

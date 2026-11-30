@@ -425,7 +425,8 @@ def test_debug_payload_is_complete_on_every_branch(service, repository):
     required = {
         "mode", "model", "turn", "input", "raw_parser_response", "parsed_actions",
         "action_results", "engine_results", "parser_latency_s", "engine_latency_s",
-        "model_latency_s", "parser_error", "needs_clarification", "narration", "ended",
+        "narrator_latency_s", "model_latency_s", "total_latency_s", "parser_error",
+        "needs_clarification", "narration", "ended",
     }
     service.new_game("reg_debug")
     normal = run_turn(service, "reg_debug", "look")

@@ -27,9 +27,9 @@ class Settings(BaseSettings):
     llm_api_key: str = "none"
     llm_timeout: float = 25.0
     llm_temperature: float = 0.1
-    llm_max_tokens: int = 700
-    parser_max_tokens: int = 700
-    narrator_max_tokens: int = 500
+    llm_max_tokens: int = 256
+    parser_max_tokens: int = 256
+    narrator_max_tokens: int = 160
     llm_retries: int = 1
 
     mock_llm: bool = False

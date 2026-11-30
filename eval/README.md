@@ -74,9 +74,11 @@ action_accuracy=1.000 state_match=1.000
 rule_violations=0 walkthrough_won=True
 ```
 
-`latency_s.p50=0.008963`, `p90=0.010342`, `early_avg=0.008948`,
-`late_avg=0.008236`. These are wall-clock `GameService.process_turn` measurements
-in `MOCK_LLM` mode, not LLM inference latency. No real-model numbers are claimed.
+`latency_s.p50=0.007212`, `p90=0.008128`, `early_avg=0.007518`,
+`late_avg=0.006546`. These are wall-clock `GameService.process_turn` measurements
+in `MOCK_LLM` mode, not LLM inference latency. This evaluator does not publish
+real-model accuracy; the separate five-turn Qwen3 smoke test is recorded in
+`AI_LOG.md` and `README.md`.
 
 ## Case format
 

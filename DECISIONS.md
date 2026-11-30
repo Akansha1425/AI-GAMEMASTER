@@ -6,7 +6,7 @@ recorded with its context and trade-off, not rewritten as if it had been obvious
 ## ADR-001 — No cloud model; mock mode is first-class
 
 **Context:** The assessment requires an AI game master but no paid API keys. The
-machine had Ollama installed with no pulled models.
+machine had Ollama installed but a local model still had to be pulled and verified.
 
 **Decision:** Use an OpenAI-compatible client pointed at local Ollama by default,
 and implement `MOCK_LLM=1` with a deterministic parser and narrator that share the
@@ -211,8 +211,8 @@ returned different `debug` objects, so the UI showed blank panels.
 
 **Decision:** `_debug_base()` defines one complete additive shape: mode, model, turn,
 input, raw parser response, parsed actions, action results, engine results, parser/
-engine/model timing, parser error, clarification flag, narration and ended flag. No
-credentials are included.
+engine/narrator/model/total timing, parser error, clarification flag, narration and
+ended flag. No credentials or internal reasoning are included.
 
 **Consequence:** The React inspector always renders the same fields, with explicit
 empty values instead of missing keys. Strict API clients may ignore `debug`.
@@ -252,3 +252,32 @@ submission.
 
 **Consequence:** Tests still pass (17/17 in 4 files), the production build is
 unchanged, and the shipped dependency graph has no reported npm advisories.
+
+## ADR-022 — One OpenAI-compatible request shape, no thinking leak, bounded tokens
+
+**Context:** Real `qwen3:4b` on Ollama 0.40.19 returned HTTP 200 with empty
+`message.content` while placing all reasoning in a non-standard `reasoning` field.
+With a 25-second per-request timeout, the first parser call consumed the full
+budget and `POST /api/turn` returned 503. `think: false` and `reasoning_effort:
+none` were unreliable in earlier ad-hoc probes; the failing factor was the
+combination of long prompts, hidden reasoning and small token caps.
+
+**Decision:** Keep `http://localhost:11434/v1/chat/completions` and the separate
+parser/narrator calls. Send `reasoning_effort: "none"` (the OpenAI-compatible
+alias for disabling Qwen3 thinking), add `/no_think` to both system prompts, and
+read only `message.content`. `strip_thinking()` removes `<think>...</think>`,
+bare trailing `</think>` reasoning, unclosed thinking blocks and Markdown fences.
+Internal `reasoning`/`reasoning_content` fields are ignored and never logged,
+stored in `raw_parser_response`, shown in the Turn Inspector or returned to the
+player. Parser output is capped at 256 tokens and narrator output at 160 tokens;
+narration uses a strict JSON object with a `narration` string so the model cannot
+spend the budget on prose preamble. Model failures remain controlled 503s before
+persistence, and retries stay bounded by `LLM_RETRIES=1`.
+
+**Consequence:** The final five real smoke turns completed in 5.6992–6.9600
+seconds end-to-end on the local machine, with parser and narrator latencies
+reported separately. Mock mode,
+the deterministic rule boundary and the eight-action contract are unchanged. The
+token caps are deliberately small; a different model or Ollama version that
+cannot honour no-think mode may still fail within 25 seconds and must be reported
+rather than hidden behind mock mode.
