@@ -271,8 +271,8 @@ Measured on the final code in mock mode (Windows 11, Intel i7-1185G7):
 | Sample state match | **1.000** |
 | Rule violations (83 evaluated turns) | **0** |
 | Winning walkthrough | **won** |
-| Latency p50 / p90 | **8.37 ms / 9.31 ms** |
-| Latency early / late avg (first/last 10) | **8.40 ms / 7.83 ms** |
+| Latency p50 / p90 | **9.00 ms / 10.18 ms** |
+| Latency early / late avg (first/last 10) | **9.65 ms / 8.41 ms** |
 
 Latency is the measured wall-clock time of `GameService.process_turn`; it is not an
 estimate. Full per-turn evidence is in `eval_results.json`. `eval/README.md`
