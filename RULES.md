@@ -60,14 +60,18 @@ Cellar              Garden --east (door_tower)--> Tower
 | tower_key | Brass Tower Key | yes | no | Elin's stock | 4 |
 | lantern_key | Lantern Key | yes | no | Library | 4 |
 | beacon_crystal | Beacon Crystal | yes | no | Tower | 8 |
-| beacon_lens | Beacon Lens | yes | no | Garden | 6 |
+| beacon_lens | Beacon Lens (hidden in rosebush) | yes | no | Garden | 6 |
 | lens_cloth | Lens Cloth | yes | no | Library | 1 |
 | dusty_atlas | Dusty Atlas | **no** | no | Great Hall | 0 |
 | brass_bell | Brass Bell | **no** | no | Tower | 0 |
 
 Every item exists exactly once: in one room, in the inventory, in shop stock, or
-in the consumed ledger. Dropping an item returns it to the current room. Buying
-moves stock → inventory; selling moves inventory → stock.
+in the consumed/spent-key ledgers. Dropping an item returns it to the current
+room. `state.stock` is the conservation ledger for bought/sold items; only items
+listed in an NPC's `stock` are for sale. Buying moves sale stock → inventory;
+selling moves inventory → `state.stock`. The Beacon Lens begins hidden in the
+Garden rosebush and cannot be seen, examined or taken until `look` (or `search`)
+reveals it and sets `lens_found`.
 
 ## Inventory
 
@@ -93,9 +97,11 @@ moves stock → inventory; selling moves inventory → stock.
 | dusty_atlas | none (in Great Hall) | sets `atlas_read` |
 | storm_lantern | none | flavour only |
 
-Using a key on a locked adjacent door unlocks it and consumes the key.
-`use tower_key` / `use tower_key on east` and `use lantern_key on up` are valid
-when the matching door is available. A wrong key never opens a door.
+`use <item> on <target>` may also name scenery, an NPC or a visible object. The
+target must be in the current room; a target in another room is rejected before
+any item prerequisite is checked. `use tower_key` / `use tower_key on east` and
+`use lantern_key on up` are valid when the matching door is available. A wrong
+key never opens a door.
 
 ## Health
 
@@ -111,8 +117,10 @@ when the matching door is available. A wrong key never opens a door.
 - Coins start at 5, can never be negative, and change **only** through valid
   trades with Elin.
 - Elin is in the **Merchant Shop**. Buying and selling are only possible there.
-- Elin sells `tower_key` for exactly **4 coins**. Other items are not for sale by
-  her, though portable items may be sold back to her.
+- Elin sells `tower_key` for exactly **4 coins**, with one configured unit in
+  initial stock. Other items are not for sale by her, though portable items may
+  be sold back to her. Sold-back items enter the conservation ledger but do not
+  become sale catalog items.
 - Buyback price = `floor(listed_price × 0.5)`, with the multiplier and rounding
   read from `pricing` in `world.yaml`. `tower_key` buys back for 2;
   `rusted_hinge` for 0 (a legal price, not a coin source).
@@ -123,9 +131,13 @@ when the matching door is available. A wrong key never opens a door.
 ## `talk`, `look` and `inventory`
 
 - `talk` requires a valid NPC in the current room (Elin). It never changes state.
-  Asking Elin for a free key produces an in-character refusal.
-- `look` with no target describes the current room. With a target it shows that
-  object's configured description. It never changes state.
+  Asking Elin for a discount or a free key produces an in-character refusal;
+  ordinary conversation and shop queries reveal her current price slate.
+- `look` with no target describes the current room, including the shop slate when
+  a merchant is present. With a target it shows that object's configured
+  description. Inspecting a discovery feature such as the rosebush sets its
+  configured discovery flag once and reveals its hidden item; all other `look`
+  targets are read-only. `search <target>` is accepted as `look <target>`.
 - `inventory` lists carried items and capacity. It never changes state.
 
 ## Multi-action commands

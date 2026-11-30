@@ -12,6 +12,7 @@ flags:
   - atlas_read
   - bell_rung
   - lens_clean
+  - lens_found
   - beacon_lit
 
 pricing:
@@ -94,8 +95,9 @@ rooms:
   library:
     name: Library
     description: >-
-      Shelf upon shelf of water-stained books. An atlas lies open on a reading
-      desk. A narrow stair continues upward toward the lantern room.
+      Shelf upon shelf of water-stained books. A locked logbook rests on a
+      reading desk while lens cloth waits in a drawer. A narrow stair continues
+      upward toward the lantern room.
     exits:
       down:
         to: great_hall
@@ -228,8 +230,15 @@ items:
     portable: true
     consumable: false
     location: garden
+    hidden_in: rosebush
     base_price: 6
-    aliases: [lens, beacon lens, glass lens]
+    aliases:
+      - lens
+      - beacon lens
+      - glass lens
+      - bright object
+      - bright glint
+      - something bright
     description: "A curved glass lens wrapped in protective cloth."
     look_text: "A little grit has clouded it. The lens cloth in the library should help."
 
@@ -272,6 +281,35 @@ npcs:
     discount_policy: "No discounts. No gifts. Honest coin for honest goods."
     stock:
       tower_key: 4
+    stock_quantities:
+      tower_key: 1
+
+# Scenery is inspectable through the existing `look` action. It is never a
+# portable inventory item, so the 12-item world contract is unchanged.
+features:
+  rosebush:
+    name: Weathered Rosebush
+    room: garden
+    kind: scenery
+    aliases:
+      - rosebush
+      - rose bush
+      - weathered rosebush
+      - thorny bush
+      - bright object
+      - bright glint
+      - something bright
+    look_text: "Thorny canes shift in the sea wind. Something bright is tucked deep among the leaves."
+    discovers_item: beacon_lens
+    discovery_flag: lens_found
+    discovery_message: "You part the rosebush and find the Beacon Lens wrapped in protective cloth."
+    discovered_look_text: "The rosebush has been searched; only broken thorns remain."
+  elins_slate:
+    name: Elin's price slate
+    room: merchant_shop
+    kind: shop
+    aliases: [shop, stall, slate, price slate, price list, prices, merchandise, goods]
+    look_text: "A chalked slate lists Elin's goods and buyback terms."
 
 item_interactions:
   oil_lamp:

@@ -45,6 +45,7 @@ class ItemDef:
     aliases: tuple[str, ...]
     description: str
     look_text: str
+    hidden_in: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,23 @@ class NpcDef:
     greeting: str
     discount_policy: str
     stock: dict[str, int]
+    stock_quantities: dict[str, int]
+
+
+@dataclass(frozen=True)
+class FeatureDef:
+    """Room scenery that can be inspected but is not a portable world item."""
+
+    id: str
+    name: str
+    room: str
+    aliases: tuple[str, ...]
+    look_text: str
+    kind: str = "scenery"
+    discovers_item: str | None = None
+    discovery_flag: str | None = None
+    discovery_message: str = ""
+    discovered_look_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,8 +111,10 @@ class World:
     items: dict[str, ItemDef]
     doors: dict[str, DoorDef]
     npcs: dict[str, NpcDef]
+    features: dict[str, FeatureDef]
     interactions: dict[str, InteractionDef]
     _alias_index: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
+    _feature_alias_index: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
 
     @staticmethod
     def normalize_alias(value: str) -> str:
@@ -109,13 +129,20 @@ class World:
 
     def initial_stock(self) -> dict[str, int]:
         """Starting stock quantities; prices live in NpcDef.stock."""
-        return {item_id: 1 for npc in self.npcs.values() for item_id in npc.stock}
+        return {
+            item_id: quantity
+            for npc in self.npcs.values()
+            for item_id, quantity in npc.stock_quantities.items()
+        }
 
     def stock_price(self, item_id: str) -> int:
         for npc in self.npcs.values():
             if item_id in npc.stock:
                 return npc.stock[item_id]
         return self.items[item_id].base_price
+
+    def configured_stock_quantity(self, item_id: str) -> int:
+        return sum(npc.stock_quantities.get(item_id, 0) for npc in self.npcs.values())
 
     def npcs_in_room(self, room_id: str) -> list[NpcDef]:
         return [npc for npc in self.npcs.values() if npc.room == room_id]
@@ -140,6 +167,29 @@ class World:
         if allowed_ids is not None:
             matches = [item_id for item_id in matches if item_id in allowed_ids]
         return sorted(set(matches))
+
+    def feature_matches(self, text: str) -> list[str]:
+        key = self.normalize_alias(text)
+        return sorted(set(self._feature_alias_index.get(key, ())))
+
+    def item_is_hidden(self, item_id: str, state: Any) -> bool:
+        item = self.items.get(item_id)
+        if item is None or item.hidden_in is None:
+            return False
+        feature = self.features.get(item.hidden_in)
+        if feature is None or feature.discovery_flag is None:
+            return False
+        return state.flags.get(feature.discovery_flag) is not True
+
+    def item_visible(self, item_id: str, state: Any) -> bool:
+        """Whether an item can currently be perceived or manipulated."""
+        if item_id in state.inventory:
+            return True
+        if item_id in state.consumed_items or item_id in state.spent_keys:
+            return False
+        if item_id not in state.room_items.get(state.room, []):
+            return False
+        return not self.item_is_hidden(item_id, state)
 
     def win_satisfied(self, room: str, flags: dict[str, Any]) -> bool:
         return (
@@ -322,6 +372,9 @@ def load_world(path: str | Path) -> World:
         if base_price < 0:
             _fail(f"{path}.base_price", "cannot be negative")
         location = _text(item, "location", path)
+        hidden_in = item.get("hidden_in")
+        if hidden_in is not None and (not isinstance(hidden_in, str) or not hidden_in.strip()):
+            _fail(f"{path}.hidden_in", "expected a feature identifier")
         aliases = tuple(dict.fromkeys([item_id.replace("_", " "), _text(item, "name", path).lower()] +
                                       _string_list(_required(item, "aliases", path), f"{path}.aliases")))
         items[item_id] = ItemDef(
@@ -334,6 +387,7 @@ def load_world(path: str | Path) -> World:
             aliases=aliases,
             description=_text(item, "description", path),
             look_text=_text(item, "look_text", path),
+            hidden_in=hidden_in,
         )
         for alias in aliases:
             key = World.normalize_alias(alias)
@@ -378,6 +432,17 @@ def load_world(path: str | Path) -> World:
                 _fail(item_path, "item is stocked by more than one NPC")
             declared_stock.add(item_id)
             stock[item_id] = price
+        quantities_raw = _mapping(
+            _required(npc, "stock_quantities", path), f"{path}.stock_quantities"
+        )
+        if set(quantities_raw) != set(stock):
+            _fail(f"{path}.stock_quantities", "must list exactly the stocked items")
+        stock_quantities: dict[str, int] = {}
+        for item_id, quantity in quantities_raw.items():
+            item_path = f"{path}.stock_quantities.{item_id}"
+            if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
+                _fail(item_path, "quantity must be a non-negative integer")
+            stock_quantities[item_id] = quantity
         npcs[npc_id] = NpcDef(
             id=npc_id,
             name=_text(npc, "name", path),
@@ -386,10 +451,82 @@ def load_world(path: str | Path) -> World:
             greeting=_text(npc, "greeting", path),
             discount_policy=_text(npc, "discount_policy", path),
             stock=stock,
+            stock_quantities=stock_quantities,
         )
     for item in items.values():
         if item.location == "stock" and item.id not in declared_stock:
             _fail(f"items.{item.id}.location", "stock item is not listed in any NPC stock")
+
+    features_raw = _mapping(root.get("features", {}), "features")
+    features: dict[str, FeatureDef] = {}
+    feature_alias_index: dict[str, list[str]] = {}
+    for feature_id, value in features_raw.items():
+        path = f"features.{feature_id}"
+        if not isinstance(feature_id, str) or not feature_id.strip():
+            _fail("features", "feature identifiers must be non-empty strings")
+        feature = _mapping(value, path)
+        room_id = _text(feature, "room", path)
+        if room_id not in rooms:
+            _fail(f"{path}.room", f"unknown room '{room_id}'")
+        kind = feature.get("kind", "scenery")
+        if kind not in {"scenery", "shop"}:
+            _fail(f"{path}.kind", "expected 'scenery' or 'shop'")
+        look_text = feature.get("look_text", "")
+        if not isinstance(look_text, str):
+            _fail(f"{path}.look_text", "expected a string")
+        if kind == "scenery" and not look_text.strip():
+            _fail(f"{path}.look_text", "scenery requires a non-empty look_text")
+        discovers_item = feature.get("discovers_item")
+        discovery_flag = feature.get("discovery_flag")
+        if (discovers_item is None) != (discovery_flag is None):
+            _fail(path, "discovers_item and discovery_flag must be declared together")
+        if discovers_item is not None:
+            if discovers_item not in items:
+                _fail(f"{path}.discovers_item", f"unknown item '{discovers_item}'")
+            if not items[discovers_item].portable:
+                _fail(f"{path}.discovers_item", "discovered item must be portable")
+            if items[discovers_item].location != room_id:
+                _fail(f"{path}.discovers_item", "discovered item must start in the feature's room")
+            if discovery_flag not in flags:
+                _fail(f"{path}.discovery_flag", "unknown flag")
+            _text(feature, "discovery_message", path)
+        discovered_look_text = feature.get("discovered_look_text", "")
+        if not isinstance(discovered_look_text, str):
+            _fail(f"{path}.discovered_look_text", "expected a string")
+        aliases = tuple(dict.fromkeys(
+            [feature_id.replace("_", " "), _text(feature, "name", path).lower()]
+            + _string_list(_required(feature, "aliases", path), f"{path}.aliases")
+        ))
+        features[feature_id] = FeatureDef(
+            id=feature_id,
+            name=_text(feature, "name", path),
+            room=room_id,
+            aliases=aliases,
+            look_text=look_text.strip(),
+            kind=kind,
+            discovers_item=discovers_item,
+            discovery_flag=discovery_flag,
+            discovery_message=feature.get("discovery_message", ""),
+            discovered_look_text=discovered_look_text.strip(),
+        )
+        for alias in aliases:
+            key = World.normalize_alias(alias)
+            if key:
+                feature_alias_index.setdefault(key, []).append(feature_id)
+        if kind == "shop" and not [
+            npc for npc in npcs.values() if npc.room == room_id and npc.stock
+        ]:
+            _fail(path, "a shop feature requires an NPC with stock in its room")
+
+    for item in items.values():
+        if item.hidden_in is not None:
+            feature = features.get(item.hidden_in)
+            if feature is None:
+                _fail(f"items.{item.id}.hidden_in", f"unknown feature '{item.hidden_in}'")
+            if feature.room != item.location:
+                _fail(f"items.{item.id}.hidden_in", "hidden item must start in the feature's room")
+            if feature.discovers_item != item.id:
+                _fail(f"items.{item.id}.hidden_in", "feature must declare this hidden item")
 
     interactions_raw = _mapping(_required(root, "item_interactions", "root"), "item_interactions")
     interactions: dict[str, InteractionDef] = {}
@@ -486,6 +623,10 @@ def load_world(path: str | Path) -> World:
         items=items,
         doors=doors,
         npcs=npcs,
+        features=features,
         interactions=interactions,
         _alias_index={key: tuple(sorted(set(values))) for key, values in alias_index.items()},
+        _feature_alias_index={
+            key: tuple(sorted(set(values))) for key, values in feature_alias_index.items()
+        },
     )
