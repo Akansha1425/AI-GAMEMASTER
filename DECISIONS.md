@@ -1,0 +1,135 @@
+# Architecture decisions
+
+These are the consequential choices made while building THE LOST BEACON. Each is
+recorded with its context and trade-off, not rewritten as if it had been obvious.
+
+## ADR-001 — No cloud model; mock mode is first-class
+
+**Context:** The assessment requires an AI game master but no paid API keys. The
+machine had Ollama installed with no pulled models.
+
+**Decision:** Use an OpenAI-compatible client pointed at local Ollama by default,
+and implement `MOCK_LLM=1` with a deterministic parser and narrator that share the
+exact rule engine and executor.
+
+**Consequence:** The game is fully playable and evaluable without a model. Mock
+metrics are never presented as LLM metrics; real-model evaluation requires
+`EVAL_USE_LLM=1` and a pulled model.
+
+## ADR-002 — `world.yaml` is authoritative
+
+**Context:** A text adventure can easily scatter room names, item IDs and prices
+through code and UI, causing drift.
+
+**Decision:** Put all world facts in `world.yaml`, validate the file on load, and
+derive API presentation metadata from it via `GET /api/world`. `RULES.md` documents
+the same facts for humans.
+
+**Consequence:** Adding or changing a room requires editing one config file plus its
+documentation. The UI contains no hardcoded item names or room descriptions.
+
+## ADR-003 — Strict six-field public state view
+
+**Context:** The client should receive the required `room`, `inventory`, `health`,
+`coins`, `flags` and `status` fields, but the engine needs extra bookkeeping.
+
+**Decision:** Keep full `GameState` in SQLite and project a `StateView` at the API
+boundary. Client-supplied state is never accepted.
+
+**Consequence:** The contract stays exact while conservation checks still have the
+item placement, stock and spent-key ledgers they need.
+
+## ADR-004 — Validate before narrate, persist last
+
+**Context:** A model failure or malformed response must not leave a half-applied turn.
+
+**Decision:** Parse → validate → execute → invariant-check → narrate → save.
+`LLMUnavailable` from parsing or narration propagates before `repository.save()`.
+
+**Consequence:** A failed model request leaves state byte-for-byte unchanged; API
+returns 503. Valid rejected actions still return 200 with a reason.
+
+## ADR-005 — Global invariants and rollback
+
+**Context:** The first smoke run exposed a stock-quantity bug that duplicated an item.
+
+**Decision:** Check conservation, uniqueness, bounds, portability, flag validity and
+win/loss status after every successful transition and after every turn. The service
+keeps a snapshot before each action and restores it on `InvariantError`.
+
+**Consequence:** Internal bugs become observable, contained failures instead of
+silent world corruption. The bug that motivated this design was caught immediately.
+
+## ADR-006 — Keys are consumed into a terminal ledger
+
+**Context:** Locked doors consume keys permanently, but item conservation requires
+every item to exist exactly once.
+
+**Decision:** Add `spent_keys` as a terminal location alongside `consumed_items`.
+The invariant checker recognizes it and forbids overlap between the two ledgers.
+
+**Consequence:** Keys leave inventory without vanishing from the world model, and
+tests can assert exactly where every item is.
+
+## ADR-007 — Multi-action turns stop at the first rejection
+
+**Context:** Players naturally write "take X and go up and do Y".
+
+**Decision:** Execute parsed actions in order against the evolving working state.
+Stop at the first invalid action, keep earlier valid effects, and report only actions
+that were actually attempted.
+
+**Consequence:** Behaviour is predictable and explainable in the turn inspector; no
+unattempted action is shown as if it ran.
+
+## ADR-008 — UI contains presentation only
+
+**Context:** Putting rules in React would create a second, untested rule engine.
+
+**Decision:** React uses typed API calls and renders API state. Quick-command chips
+are text examples, not rule calculations. All decisions come from the backend.
+
+**Consequence:** The same tests cover browser and API behaviour; UI changes cannot
+change the game outcome.
+
+## ADR-009 — Session lookup instead of 404-on-startup
+
+**Context:** The first UI version restored a session by calling `/api/load`, which
+produced an expected 404 in the browser console for new players.
+
+**Decision:** Add `GET /api/session?session_id=...` returning `{exists, state}`. The
+UI checks it on startup and only creates a game when none exists.
+
+**Consequence:** Clean console, clean logs, and refresh-safe local session restore.
+
+## ADR-010 — Evaluation measures both model and rules separately
+
+**Context:** A single "accuracy" number could hide either parser mistakes or rule
+violations.
+
+**Decision:** Report action accuracy and state match for the 60-turn sample,
+invariant violations for all 83 turns, walkthrough completion, and p50/p90/early/late
+latency. Rules are checked without model involvement.
+
+**Consequence:** `eval_results.json` distinguishes AI-dependent results from
+deterministic guarantees and includes per-turn evidence.
+
+## ADR-011 — Rollup WebAssembly override for this machine
+
+**Context:** The installed Node runtime is 32-bit Windows (`ia32`), but Rollup 4's
+native binary is x64-only, so `npm run build` failed with a missing optional module.
+
+**Decision:** Override Rollup to `npm:@rollup/wasm-node@4.69.0` in `package.json`.
+
+**Consequence:** The build works on this machine without changing application code.
+Docker uses Linux Node and still works; the override is portable.
+
+## ADR-012 — Ship the compiled UI in the ZIP
+
+**Context:** A reviewer should be able to open the app without installing Node.
+
+**Decision:** Build `frontend/dist` before packaging and include it, while excluding
+`node_modules` and runtime databases/logs.
+
+**Consequence:** `python -m uvicorn backend.app.main:app` serves the UI immediately
+from the archive; the archive stays well under 25 MB.

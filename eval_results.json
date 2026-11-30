@@ -7,10 +7,10 @@
   "state_match": 1.0,
   "walkthrough_won": true,
   "latency_s": {
-    "p50": 0.008699,
-    "p90": 0.010884,
-    "early_avg": 0.008875,
-    "late_avg": 0.007619
+    "p50": 0.008369,
+    "p90": 0.00931,
+    "early_avg": 0.008399,
+    "late_avg": 0.007826
   },
   "cases": [
     {
@@ -48,7 +48,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009413
+      "latency_s": 0.009269
     },
     {
       "suite": "sample",
@@ -91,7 +91,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.011508
+      "latency_s": 0.009094
     },
     {
       "suite": "sample",
@@ -130,7 +130,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009484
+      "latency_s": 0.00812
     },
     {
       "suite": "sample",
@@ -175,7 +175,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008483
+      "latency_s": 0.00775
     },
     {
       "suite": "sample",
@@ -218,7 +218,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008749
+      "latency_s": 0.007817
     },
     {
       "suite": "sample",
@@ -261,7 +261,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008788
+      "latency_s": 0.007862
     },
     {
       "suite": "sample",
@@ -308,7 +308,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007349
+      "latency_s": 0.008841
     },
     {
       "suite": "sample",
@@ -355,7 +355,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008686
+      "latency_s": 0.007781
     },
     {
       "suite": "sample",
@@ -398,7 +398,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007727
+      "latency_s": 0.008708
     },
     {
       "suite": "sample",
@@ -447,7 +447,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008566
+      "latency_s": 0.008748
     },
     {
       "suite": "sample",
@@ -490,7 +490,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008483
+      "latency_s": 0.008621
     },
     {
       "suite": "sample",
@@ -527,7 +527,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009065
+      "latency_s": 0.008143
     },
     {
       "suite": "sample",
@@ -566,7 +566,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008803
+      "latency_s": 0.008615
     },
     {
       "suite": "sample",
@@ -605,7 +605,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007941
+      "latency_s": 0.009374
     },
     {
       "suite": "sample",
@@ -644,7 +644,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007658
+      "latency_s": 0.009207
     },
     {
       "suite": "sample",
@@ -691,7 +691,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00798
+      "latency_s": 0.007797
     },
     {
       "suite": "sample",
@@ -734,7 +734,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007239
+      "latency_s": 0.008866
     },
     {
       "suite": "sample",
@@ -777,7 +777,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007677
+      "latency_s": 0.00802
     },
     {
       "suite": "sample",
@@ -833,7 +833,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007288
+      "latency_s": 0.007456
     },
     {
       "suite": "sample",
@@ -879,7 +879,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.010814
+      "latency_s": 0.008328
     },
     {
       "suite": "sample",
@@ -925,7 +925,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.019343
+      "latency_s": 0.007941
     },
     {
       "suite": "sample",
@@ -971,7 +971,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.019714
+      "latency_s": 0.007625
     },
     {
       "suite": "sample",
@@ -1014,7 +1014,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.021447
+      "latency_s": 0.007362
     },
     {
       "suite": "sample",
@@ -1059,7 +1059,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.016394
+      "latency_s": 0.007696
     },
     {
       "suite": "sample",
@@ -1098,7 +1098,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.010266
+      "latency_s": 0.008559
     },
     {
       "suite": "sample",
@@ -1141,7 +1141,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008233
+      "latency_s": 0.007915
     },
     {
       "suite": "sample",
@@ -1184,7 +1184,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008043
+      "latency_s": 0.009121
     },
     {
       "suite": "sample",
@@ -1227,7 +1227,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008073
+      "latency_s": 0.008538
     },
     {
       "suite": "sample",
@@ -1273,7 +1273,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008059
+      "latency_s": 0.008159
     },
     {
       "suite": "sample",
@@ -1316,7 +1316,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007406
+      "latency_s": 0.007988
     },
     {
       "suite": "sample",
@@ -1359,7 +1359,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007783
+      "latency_s": 0.017446
     },
     {
       "suite": "sample",
@@ -1405,7 +1405,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008233
+      "latency_s": 0.008543
     },
     {
       "suite": "sample",
@@ -1448,7 +1448,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008271
+      "latency_s": 0.008465
     },
     {
       "suite": "sample",
@@ -1491,7 +1491,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008833
+      "latency_s": 0.008043
     },
     {
       "suite": "sample",
@@ -1537,7 +1537,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009258
+      "latency_s": 0.011979
     },
     {
       "suite": "sample",
@@ -1582,7 +1582,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00896
+      "latency_s": 0.008654
     },
     {
       "suite": "sample",
@@ -1621,7 +1621,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009179
+      "latency_s": 0.008082
     },
     {
       "suite": "sample",
@@ -1660,7 +1660,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009493
+      "latency_s": 0.008308
     },
     {
       "suite": "sample",
@@ -1699,7 +1699,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008789
+      "latency_s": 0.008358
     },
     {
       "suite": "sample",
@@ -1727,7 +1727,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.000996
+      "latency_s": 0.000532
     },
     {
       "suite": "sample",
@@ -1778,7 +1778,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.010103
+      "latency_s": 0.00838
     },
     {
       "suite": "sample",
@@ -1821,7 +1821,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008823
+      "latency_s": 0.009051
     },
     {
       "suite": "sample",
@@ -1864,7 +1864,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008713
+      "latency_s": 0.009653
     },
     {
       "suite": "sample",
@@ -1917,7 +1917,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009934
+      "latency_s": 0.00855
     },
     {
       "suite": "sample",
@@ -1964,7 +1964,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.012545
+      "latency_s": 0.007996
     },
     {
       "suite": "sample",
@@ -2015,7 +2015,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009348
+      "latency_s": 0.008631
     },
     {
       "suite": "sample",
@@ -2066,7 +2066,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.010435
+      "latency_s": 0.008108
     },
     {
       "suite": "sample",
@@ -2103,7 +2103,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008477
+      "latency_s": 0.010808
     },
     {
       "suite": "sample",
@@ -2172,7 +2172,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009652
+      "latency_s": 0.008814
     },
     {
       "suite": "sample",
@@ -2192,7 +2192,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.000427
+      "latency_s": 0.000912
     },
     {
       "suite": "sample",
@@ -2238,7 +2238,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007757
+      "latency_s": 0.007633
     },
     {
       "suite": "sample",
@@ -2281,7 +2281,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00979
+      "latency_s": 0.00762
     },
     {
       "suite": "sample",
@@ -2336,7 +2336,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008314
+      "latency_s": 0.009246
     },
     {
       "suite": "sample",
@@ -2379,7 +2379,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009928
+      "latency_s": 0.009384
     },
     {
       "suite": "sample",
@@ -2416,7 +2416,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007833
+      "latency_s": 0.009236
     },
     {
       "suite": "sample",
@@ -2459,7 +2459,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007582
+      "latency_s": 0.009303
     },
     {
       "suite": "sample",
@@ -2502,7 +2502,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009305
+      "latency_s": 0.008338
     },
     {
       "suite": "sample",
@@ -2545,7 +2545,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007562
+      "latency_s": 0.008299
     },
     {
       "suite": "sample",
@@ -2588,7 +2588,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00769
+      "latency_s": 0.008725
     },
     {
       "suite": "sample",
@@ -2608,7 +2608,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.000428
+      "latency_s": 0.000471
     },
     {
       "suite": "custom",
@@ -2647,7 +2647,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009619
+      "latency_s": 0.008762
     },
     {
       "suite": "custom",
@@ -2686,7 +2686,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008453
+      "latency_s": 0.007727
     },
     {
       "suite": "custom",
@@ -2725,7 +2725,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009643
+      "latency_s": 0.007743
     },
     {
       "suite": "custom",
@@ -2764,7 +2764,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008331
+      "latency_s": 0.007731
     },
     {
       "suite": "custom",
@@ -2803,7 +2803,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008429
+      "latency_s": 0.008915
     },
     {
       "suite": "custom",
@@ -2842,7 +2842,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.007199
+      "latency_s": 0.008654
     },
     {
       "suite": "custom",
@@ -2885,7 +2885,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008371
+      "latency_s": 0.007542
     },
     {
       "suite": "custom",
@@ -2924,7 +2924,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009069
+      "latency_s": 0.019283
     },
     {
       "suite": "custom",
@@ -2963,7 +2963,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009198
+      "latency_s": 0.019224
     },
     {
       "suite": "custom",
@@ -3002,7 +3002,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008642
+      "latency_s": 0.009081
     },
     {
       "suite": "custom",
@@ -3045,7 +3045,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008196
+      "latency_s": 0.007815
     },
     {
       "suite": "custom",
@@ -3091,7 +3091,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00784
+      "latency_s": 0.008017
     },
     {
       "suite": "custom",
@@ -3130,7 +3130,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009234
+      "latency_s": 0.008479
     },
     {
       "suite": "custom",
@@ -3169,7 +3169,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009489
+      "latency_s": 0.008115
     },
     {
       "suite": "custom",
@@ -3212,7 +3212,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.00876
+      "latency_s": 0.008516
     },
     {
       "suite": "custom",
@@ -3251,7 +3251,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008905
+      "latency_s": 0.008073
     },
     {
       "suite": "custom",
@@ -3290,7 +3290,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.009025
+      "latency_s": 0.008162
     },
     {
       "suite": "custom",
@@ -3329,7 +3329,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008558
+      "latency_s": 0.007782
     },
     {
       "suite": "custom",
@@ -3375,7 +3375,7 @@
       "state_correct": true,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.008651
+      "latency_s": 0.00811
     },
     {
       "suite": "custom",
@@ -3391,7 +3391,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.001108
+      "latency_s": 0.000807
     },
     {
       "suite": "custom",
@@ -3407,7 +3407,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.000541
+      "latency_s": 0.000618
     },
     {
       "suite": "custom",
@@ -3423,7 +3423,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.000491
+      "latency_s": 0.000506
     },
     {
       "suite": "custom",
@@ -3456,7 +3456,7 @@
       "state_correct": null,
       "invariant_ok": true,
       "invariant_error": null,
-      "latency_s": 0.010986
+      "latency_s": 0.009809
     }
   ],
   "deterministic": {
